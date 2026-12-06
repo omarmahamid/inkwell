@@ -6,3 +6,4 @@ bench/lib/
 *.iml
 .DS_Store
 *.jfr
+site/

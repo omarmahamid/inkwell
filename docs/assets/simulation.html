@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkwell versus logback, where the work happens</title>
+<style>
+:root{--paper:#fff;--paper2:#f6f6f5;--ink:#161616;--soft:#707070;--rule:#d4d4d4;--ground:#f4f4f3}
+@media (prefers-color-scheme:dark){:root{--paper:#1b1b1b;--paper2:#232323;--ink:#ececec;--soft:#9a9a9a;--rule:#3d3d3d;--ground:#121212}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:"IBM Plex Sans",-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:36px 28px 60px}
+.eyebrow{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+h1{font-size:30px;line-height:1.2;margin:10px 0 8px;font-weight:600;max-width:900px}
+.dek{color:var(--soft);font-size:16px;line-height:1.5;max-width:860px;margin:0 0 22px}
+.controls{display:flex;flex-wrap:wrap;gap:22px;align-items:center;margin:0 0 18px}
+.group{display:flex;align-items:center;gap:8px}
+.group span{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+button{font:inherit;font-size:14px;padding:6px 14px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:4px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.ratio{margin-left:auto;font-size:15px}
+.ratio b{font-size:22px;font-weight:600}
+.frame{background:var(--paper);border:1px solid var(--rule);border-radius:6px;margin:0 0 8px;overflow-x:auto}
+svg{display:block;width:100%;min-width:900px;height:auto}
+.cap{font-size:14px;line-height:1.5;color:var(--soft);margin:0 2px 26px;max-width:1000px}
+.cap b{color:var(--ink);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:22px;font-size:13px;color:var(--soft);margin:0 2px 18px}
+.legend svg{display:inline-block;width:auto;min-width:0;vertical-align:-3px;margin-right:6px}
+.note{font-size:13px;line-height:1.55;color:var(--soft);border-top:1px solid var(--rule);padding-top:14px;max-width:1000px}
+.t{fill:var(--ink);font-size:13px}
+.ts{fill:var(--soft);font-size:11px}
+.tag{fill:var(--soft);font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:.12em}
+.big{fill:var(--ink);font-size:30px;font-weight:600}
+.bx{fill:var(--paper2);stroke:var(--ink);stroke-width:1.2}
+.lane{fill:none;stroke:var(--rule);stroke-width:1}
+.wire{stroke:var(--rule);stroke-width:1;fill:none}
+.dot{stroke:var(--ink);stroke-width:1.4}
+</style>
+</head>
+<body>
+<main>
+<div class="eyebrow">Inkwell prototype · measured on one laptop · JDK 25</div>
+<h1>Logback writes through one lock or one worker thread. Inkwell formats on the threads that log.</h1>
+<p class="dek">All three panels run on the same clock. The output rate of each panel is set to the measured lines per second for the chosen thread count and sink. One dot stands for 500,000 lines.</p>
+
+<div class="controls">
+  <div class="group"><span>Threads</span>
+    <button data-threads="1">1</button><button data-threads="4">4</button><button data-threads="64">64</button>
+  </div>
+  <div class="group"><span>Sink</span>
+    <button data-sink="discard">discard</button><button data-sink="file">file</button>
+  </div>
+  <div class="group"><button id="pause">Pause</button><button id="restart">Restart</button></div>
+  <div class="ratio">Inkwell writes <b id="ratio"></b> the lines of async logback, <b id="ratiosync"></b> of sync</div>
+</div>
+
+<div class="legend">
+  <span><svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>event object, not text yet</span>
+  <span><svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="currentColor" stroke="currentColor" stroke-width="1.4"/></svg>finished text line</span>
+  <span><svg width="22" height="14"><defs><pattern id="hl" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="currentColor" stroke-width="1.2"/></pattern></defs><rect x="1" y="1" width="20" height="12" fill="url(#hl)" stroke="currentColor"/></svg>thread blocked, waiting for room</span>
+</div>
+
+<div class="frame"><svg id="sync" viewBox="0 0 1160 320"></svg></div>
+<p class="cap" id="synccap"></p>
+<div class="frame"><svg id="lb" viewBox="0 0 1160 320"></svg></div>
+<p class="cap" id="lbcap"></p>
+<div class="frame"><svg id="ink" viewBox="0 0 1160 320"></svg></div>
+<p class="cap" id="inkcap"></p>
+
+<p class="note">
+Rates are medians of 3 rounds; every run kept all lines, each thread's lines in order. Async logback and Inkwell were measured in one alternating run, synchronous logback in a separate run on the same machine. Synchronous logback 1.6.5 is its default appender, which flushes every line. Async logback uses <code>AsyncAppender</code> set to never drop (queue 8192, <code>discardingThreshold</code> 0, <code>immediateFlush</code> false). Inkwell uses its memory-mapped ring. The machine is a 10-core laptop under other load; nothing was run on Linux.
+The picture shows where the work happens; only the output rates are measured. That the lock and the single worker are logback's limits is inferred from its flat rates, not profiled. Not shown: Log4j2 async measured 4.5M to 5.4M lines per second in the same runs, and it beats Inkwell on worst-case (p99.9) call latency.
+</p>
+</main>
+<script>
+const NS='http://www.w3.org/2000/svg';
+const LINES_PER_DOT=500000;
+const SPEED=1400;
+const RATES={
+  discard:{ink:{1:16.83,4:16.91,64:11.68},lb:{1:4.51,4:5.19,64:4.89},sync:{1:3.26,4:2.43,64:2.29}},
+  file:{ink:{1:13.74,4:12.80,64:15.65},lb:{1:3.76,4:3.57,64:3.68},sync:{1:0.30,4:0.19,64:0.19}}
+};
+const TAGS={sync:'LOGBACK SYNC, DEFAULT',lb:'LOGBACK ASYNC, NEVER DROP',ink:'INKWELL, MAPPED RING'};
+const CALLER_LABEL={sync:'callers format, then wait for the lock',lb:'callers create an event object',ink:'callers format the whole line'};
+const INK_LIMIT={
+  1:'the one calling thread is the limit: its own CPU is fully used formatting lines (profile from the build run)',
+  4:'the calling threads and the cores other programs leave free are the limit (inferred); the drainer was 12% of profile samples in the build run',
+  64:'the machine is the limit: 9.6 of 10 cores were busy in the build run'
+};
+const state={threads:4,sink:'discard',paused:false};
+const TOP=56,BAND=236,CALLER_X=30,CALLER_W=150,HEAD_X=690,SLOT=22,MID_Y=TOP+BAND/2,STAGE_X=800,OUT_X=985;
+
+function el(tag,attrs,parent,text){
+  const e=document.createElementNS(NS,tag);
+  for(const k in attrs)e.setAttribute(k,attrs[k]);
+  if(text!==undefined)e.textContent=text;
+  parent.appendChild(e);
+  return e;
+}
+function drawnCallers(threads){return Math.min(threads,8)}
+function rowY(i,k){return TOP+(i+0.5)*BAND/k}
+function millions(lines){return (lines/1e6).toFixed(1)+'M'}
+
+class Panel{
+  constructor(svg,kind){this.svg=svg;this.kind=kind;this.reset()}
+  reset(){
+    while(this.svg.firstChild)this.svg.removeChild(this.svg.firstChild);
+    this.k=drawnCallers(state.threads);
+    this.rate=RATES[state.sink][this.kind][state.threads]*1e6/LINES_PER_DOT;
+    this.now=0;this.out=0;this.dots=[];
+    const defs=el('defs',{},this.svg);
+    const p=el('pattern',{id:'hatch-'+this.kind,width:6,height:6,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'},defs);
+    el('line',{x1:0,y1:0,x2:0,y2:6,stroke:'var(--ink)','stroke-width':1.2},p);
+    this.statics=el('g',{},this.svg);
+    this.layer=el('g',{},this.svg);
+    el('text',{x:30,y:28,class:'tag'},this.statics,TAGS[this.kind]);
+    const per=state.threads/this.k;
+    this.callers=[];
+    const h=Math.min(42,BAND/this.k-6);
+    for(let i=0;i<this.k;i++){
+      const y=rowY(i,this.k);
+      const box=el('rect',{x:CALLER_X,y:y-h/2,width:CALLER_W,height:h,rx:3,class:'bx'},this.statics);
+      el('text',{x:CALLER_X+10,y:y+4,class:'ts'},this.statics,per===1?'thread':per+' threads');
+      this.callers.push({y,box,next:0,waiting:false,dot:null});
+    }
+    el('text',{x:CALLER_X,y:TOP-8,class:'ts'},this.statics,CALLER_LABEL[this.kind]);
+    el('text',{x:OUT_X+20,y:MID_Y-34,class:'tag'},this.statics,'LINES WRITTEN');
+    this.counter=el('text',{x:OUT_X+20,y:MID_Y+6,class:'big'},this.statics,'0.0M');
+    this.rateText=el('text',{x:OUT_X+20,y:MID_Y+30,class:'ts'},this.statics,'measured '+RATES[state.sink][this.kind][state.threads].toFixed(2)+'M lines/s');
+    el('rect',{x:STAGE_X-45,y:MID_Y-26,width:90,height:52,rx:3,class:'bx'},this.statics);
+    el('line',{x1:STAGE_X+45,y1:MID_Y,x2:OUT_X,y2:MID_Y,class:'wire'},this.statics);
+    if(this.kind==='lb')this.buildLogback();else if(this.kind==='sync')this.buildSync();else this.buildInkwell();
+  }
+  buildSync(){
+    this.make=Math.min(0.3/this.rate,0.15);this.service=this.k===1?1/this.rate-this.make:1/this.rate;this.lockQueue=[];this.holder=null;
+    el('text',{x:STAGE_X-45,y:MID_Y-36,class:'t'},this.statics,'one lock');
+    el('text',{x:STAGE_X-45,y:MID_Y+44,class:'ts'},this.statics,'one caller writes at a time');
+    this.callers.forEach((c,i)=>{
+      el('line',{x1:CALLER_X+CALLER_W,y1:c.y,x2:STAGE_X-45,y2:MID_Y,class:'wire'},this.statics);
+      c.start=0;c.next=this.make*(i+1)/this.k;c.formatting=true;
+      c.dot=this.newDot(CALLER_X+CALLER_W-16,c.y,0);
+    });
+  }
+  grant(startedAt){
+    if(!this.lockQueue.length)return;
+    const caller=this.lockQueue.shift();
+    this.holder={caller,startedAt:Math.max(startedAt,caller.readyAt)};
+    caller.box.setAttribute('fill','');
+    caller.dot.path=[[STAGE_X,MID_Y]];caller.dot.arrived=false;
+  }
+  stepSync(){
+    for(const c of this.callers){
+      if(!c.formatting)continue;
+      c.dot.fill=Math.max(0,Math.min(1,(this.now-c.start)/this.make));
+      if(this.now>=c.next){
+        c.formatting=false;c.dot.fill=1;c.readyAt=c.next;
+        this.lockQueue.push(c);
+        c.box.setAttribute('fill','url(#hatch-sync)');
+      }
+    }
+    while(this.holder&&this.now>=this.holder.startedAt+this.service){
+      const finishedAt=this.holder.startedAt+this.service;
+      const c=this.holder.caller;
+      c.dot.leaving=true;c.dot.path.push([OUT_X,MID_Y]);c.dot.arrived=false;
+      c.formatting=true;c.start=finishedAt;c.next=finishedAt+this.make;
+      c.dot=this.newDot(CALLER_X+CALLER_W-16,c.y,0);
+      this.holder=null;
+      this.grant(finishedAt);
+    }
+    if(!this.holder)this.grant(0);
+  }
+  buildLogback(){
+    this.capacity=10;this.queue=[];this.waiters=[];this.current=null;this.service=1/this.rate;
+    this.make=this.k*this.service*0.5;
+    el('rect',{x:HEAD_X-(this.capacity-1)*SLOT-13,y:MID_Y-14,width:this.capacity*SLOT+4,height:28,rx:3,class:'lane'},this.statics);
+    el('text',{x:HEAD_X-(this.capacity-1)*SLOT-13,y:MID_Y-24,class:'t'},this.statics,'one queue, one lock');
+    el('text',{x:HEAD_X-(this.capacity-1)*SLOT-13,y:MID_Y+32,class:'ts'},this.statics,'8,192 slots, 10 drawn');
+    el('text',{x:STAGE_X-45,y:MID_Y-36,class:'t'},this.statics,'one worker thread');
+    el('text',{x:STAGE_X-45,y:MID_Y+44,class:'ts'},this.statics,'formats and writes every line');
+    for(const c of this.callers){
+      el('line',{x1:CALLER_X+CALLER_W,y1:c.y,x2:HEAD_X-(this.capacity-1)*SLOT-13,y2:MID_Y,class:'wire'},this.statics);
+      c.next=this.make*(0.3+0.7*this.callers.indexOf(c)/this.k);
+    }
+  }
+  buildInkwell(){
+    this.format=this.k/this.rate;this.drain=0.25/this.rate;this.drainerFree=0;this.stripes=[];
+    el('text',{x:HEAD_X-7*SLOT-13,y:TOP-8,class:'t'},this.statics,'stripes in shared memory, no lock');
+    el('text',{x:STAGE_X-45,y:MID_Y-36,class:'t'},this.statics,'one drainer thread');
+    el('text',{x:STAGE_X-45,y:MID_Y+44,class:'ts'},this.statics,'merges by time, copies bytes');
+    const lane=Math.min(22,BAND/this.k-8);
+    this.callers.forEach((c,i)=>{
+      el('rect',{x:HEAD_X-7*SLOT-13,y:c.y-lane/2,width:8*SLOT+4,height:lane,rx:3,class:'lane'},this.statics);
+      el('line',{x1:CALLER_X+CALLER_W,y1:c.y,x2:HEAD_X-7*SLOT-13,y2:c.y,class:'wire'},this.statics);
+      el('line',{x1:HEAD_X+13,y1:c.y,x2:STAGE_X-45,y2:MID_Y,class:'wire'},this.statics);
+      this.stripes.push([]);
+      c.start=-this.format*i/this.k;
+      c.next=c.start+this.format;
+      c.dot=this.newDot(CALLER_X+CALLER_W-16,c.y,0);
+    });
+  }
+  newDot(x,y,fill){
+    const node=el('circle',{cx:x,cy:y,r:5,class:'dot',fill:'var(--ink)','fill-opacity':fill},this.layer);
+    const dot={node,x,y,path:[],arrived:true,fill};
+    this.dots.push(dot);
+    return dot;
+  }
+  send(dot,x,y){dot.path.push([x,y]);dot.arrived=false}
+  remove(dot){this.layer.removeChild(dot.node);this.dots.splice(this.dots.indexOf(dot),1)}
+  moveDots(dt){
+    for(const dot of this.dots.slice()){
+      let budget=SPEED*dt;
+      while(dot.path.length&&budget>0){
+        const [tx,ty]=dot.path[0];
+        const dx=tx-dot.x,dy=ty-dot.y,dist=Math.hypot(dx,dy);
+        if(dist<=budget){dot.x=tx;dot.y=ty;budget-=dist;dot.path.shift()}
+        else{dot.x+=dx/dist*budget;dot.y+=dy/dist*budget;budget=0}
+      }
+      dot.arrived=dot.path.length===0;
+      if(dot.arrived&&dot.leaving){this.out++;this.remove(dot);continue}
+      dot.node.setAttribute('cx',dot.x.toFixed(1));
+      dot.node.setAttribute('cy',dot.y.toFixed(1));
+      dot.node.setAttribute('fill-opacity',dot.fill);
+    }
+  }
+  step(dt){
+    this.now+=dt;
+    if(this.kind==='lb')this.stepLogback();else if(this.kind==='sync')this.stepSync();else this.stepInkwell();
+    this.moveDots(dt);
+    this.counter.textContent=millions(this.out*LINES_PER_DOT);
+  }
+  enqueue(caller){
+    const dot=this.newDot(CALLER_X+CALLER_W-16,caller.y,0);
+    this.queue.push(dot);
+    caller.waiting=false;
+    caller.next=this.now+this.make;
+    caller.box.setAttribute('fill','');
+  }
+  take(startedAt){
+    if(!this.queue.length||!this.queue[0].arrived)return;
+    this.current=this.queue.shift();
+    this.current.startedAt=startedAt;
+    this.current.path=[[STAGE_X,MID_Y]];
+    this.current.arrived=false;
+    if(this.waiters.length)this.enqueue(this.waiters.shift());
+  }
+  stepLogback(){
+    for(const c of this.callers){
+      if(c.waiting||this.now<c.next)continue;
+      if(this.queue.length<this.capacity)this.enqueue(c);
+      else{c.waiting=true;this.waiters.push(c);c.box.setAttribute('fill','url(#hatch-lb)')}
+    }
+    while(this.current&&this.now>=this.current.startedAt+this.service){
+      const finishedAt=this.current.startedAt+this.service;
+      const done=this.current;
+      done.fill=1;done.leaving=true;done.path.push([OUT_X,MID_Y]);done.arrived=false;
+      this.current=null;
+      this.take(finishedAt);
+    }
+    if(!this.current)this.take(this.now);
+    if(this.current)this.current.fill=Math.min(1,(this.now-this.current.startedAt)/this.service);
+    this.queue.forEach((dot,j)=>{dot.path=[[HEAD_X-j*SLOT,MID_Y]];dot.arrived=dot.x===HEAD_X-j*SLOT&&dot.y===MID_Y});
+  }
+  stepInkwell(){
+    this.callers.forEach((c,i)=>{
+      while(this.now>=c.next){
+        const dot=c.dot;
+        dot.fill=1;dot.stamp=c.next;
+        this.stripes[i].push(dot);
+        c.start=c.next;c.next+=this.format;
+        c.dot=this.newDot(CALLER_X+CALLER_W-16,c.y,0);
+      }
+      c.dot.fill=Math.max(0,Math.min(1,(this.now-c.start)/this.format));
+    });
+    this.stripes.forEach((stripe,i)=>stripe.forEach((dot,j)=>{
+      const x=HEAD_X-j*SLOT,y=this.callers[i].y;
+      dot.path=[[x,y]];dot.arrived=dot.x===x&&dot.y===y;
+    }));
+    while(this.drainerFree<=this.now){
+      let best=-1;
+      this.stripes.forEach((stripe,i)=>{
+        if(stripe.length&&stripe[0].arrived&&(best<0||stripe[0].stamp<this.stripes[best][0].stamp))best=i;
+      });
+      if(best<0){this.drainerFree=this.now;break}
+      const dot=this.stripes[best].shift();
+      dot.path=[[STAGE_X,MID_Y],[OUT_X,MID_Y]];dot.arrived=false;dot.leaving=true;
+      this.drainerFree+=this.drain;
+    }
+  }
+}
+
+if(typeof document!=='undefined'){
+  const sync=new Panel(document.getElementById('sync'),'sync');
+  const lb=new Panel(document.getElementById('lb'),'lb');
+  const ink=new Panel(document.getElementById('ink'),'ink');
+  function describe(){
+    const r=RATES[state.sink],t=state.threads;
+    document.getElementById('ratio').textContent=(r.ink[t]/r.lb[t]).toFixed(1)+'x';
+    document.getElementById('ratiosync').textContent=(r.ink[t]/r.sync[t]).toFixed(r.ink[t]/r.sync[t]>=10?0:1)+'x';
+    document.getElementById('synccap').innerHTML='<b>Each caller formats its own line, then takes one lock to write it, and returns only when the write is done.</b> Callers queue for the lock. '+(state.sink==='file'?'On a file the default appender also flushes every line, so a dot here takes seconds. ':'')+'Measured: '+r.sync[1].toFixed(2)+'M, '+r.sync[4].toFixed(2)+'M and '+r.sync[64].toFixed(2)+'M lines per second at 1, 4 and 64 threads.';
+    document.getElementById('lbcap').innerHTML='<b>One worker thread does the formatting and the write for every caller.</b> Callers fill the queue faster than it empties, then block. The measured rate barely moves with more threads: '+r.lb[1].toFixed(2)+'M, '+r.lb[4].toFixed(2)+'M and '+r.lb[64].toFixed(2)+'M lines per second at 1, 4 and 64 threads.';
+    document.getElementById('inkcap').innerHTML='<b>Each caller finishes its own line, then reserves room in a stripe with one compare-and-set.</b> The drainer only picks the oldest line across stripes and copies its bytes. At '+t+(t===1?' thread':' threads')+', '+INK_LIMIT[t]+'.';
+    document.querySelectorAll('[data-threads]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.threads)===t)));
+    document.querySelectorAll('[data-sink]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sink===state.sink)));
+  }
+  function restart(){sync.reset();lb.reset();ink.reset();describe()}
+  document.querySelectorAll('[data-threads]').forEach(b=>b.addEventListener('click',()=>{state.threads=Number(b.dataset.threads);restart()}));
+  document.querySelectorAll('[data-sink]').forEach(b=>b.addEventListener('click',()=>{state.sink=b.dataset.sink;restart()}));
+  document.getElementById('restart').addEventListener('click',restart);
+  const pause=document.getElementById('pause');
+  pause.addEventListener('click',()=>{state.paused=!state.paused;pause.textContent=state.paused?'Resume':'Pause'});
+  describe();
+  let last=performance.now();
+  function frame(t){
+    const dt=Math.min(0.05,(t-last)/1000);
+    last=t;
+    if(!state.paused){sync.step(dt);lb.step(dt);ink.step(dt)}
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

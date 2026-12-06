@@ -1,29 +1,116 @@
 # Inkwell
 
-An SLF4J 2 logging backend built for throughput. Each calling thread formats its own line and places it in shared memory without a lock; one background thread merges the lines by time and writes them out. The shared memory can be a memory-mapped file, so lines that were accepted but not yet written survive a killed process.
+**An SLF4J 2 logging backend built for raw speed: many lines per second, little time inside each call, almost no allocation.**
 
-**Status: prototype.** It is measured on one laptop running macOS. It has not been run on Linux, and it lacks features a production backend needs (see [Limits](#limits)).
+Your code keeps calling `org.slf4j.Logger`. Inkwell replaces what happens behind it.
+
+```java
+logger.info("order {} placed by {}", 42L, "alice");
+```
+
+| Measured on one laptop | Inkwell | Log4j2 2.24.3 async | Logback 1.6.5 async |
+|---|---|---|---|
+| Lines per second, 4 threads, file | **12.80M** | 4.79M | 3.57M |
+| Typical time inside one call, 1 thread | **84 ns** | 833 ns | 833 ns |
+| Bytes allocated per call | **24** | 80 | 376 |
+
+> **Status: prototype.** Measured on one 10-core macOS laptop. Not run on Linux. It loses to Log4j2 on worst-case delay (p99.9) at 1 to 16 threads. It lacks rotation, per-logger levels and more. See [Limits](docs/limits.md).
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph callers["Your threads"]
+        A["thread A<br/>formats its line"]
+        B["thread B<br/>formats its line"]
+        C["thread C<br/>formats its line"]
+    end
+    subgraph ring["Ring: shared memory, optionally a mapped file"]
+        S0["stripe 0"]
+        S1["stripe 1"]
+        S2["stripe ..."]
+        S3["stripe 31"]
+    end
+    A -- "compare-and-set" --> S0
+    B -- "compare-and-set" --> S1
+    C -- "compare-and-set" --> S3
+    S0 --> D
+    S1 --> D
+    S2 --> D
+    S3 --> D
+    D["drainer thread<br/>merges by timestamp,<br/>batches"] --> K["sink<br/>file, stdout, yours"]
+```
+
+1. **The calling thread formats the whole line** into a buffer only it uses. Line parts that do not change are cached per thread, message templates are compiled once, numbers are written as digits.
+2. **It reserves space with one compare-and-set.** The ring is cut into independent stripes, and a thread always uses the same one. No lock is taken.
+3. **It copies the line in and marks it ready.** The call returns.
+4. **One background thread drains.** It takes the oldest ready line across all stripes, batches the bytes and writes them to the sink.
+5. **Nothing is dropped.** A caller whose stripe is full waits for the drainer.
+6. **A killed process loses nothing it accepted.** With a memory-mapped ring, lines still in the ring are written out at the next start.
+
+The state of a record is one 4-byte field:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Free: bytes are zero
+    Free --> Claimed: caller wins the compare-and-set
+    Claimed --> Committed: caller copied the line
+    Committed --> Free: drainer wrote it and zeroed it
+```
+
+The claim is the only point where calling threads meet:
+
+```java
+if (LONG.compareAndSet(this.segment, tailAt, tail, tail + pad + size)) {
+    ...
+    var record = base + offset;
+    INT.set(this.segment, record, -size);
+    return record;
+}
+```
+
+## Compared with logback and Log4j2
+
+| | Logback sync | Logback `AsyncAppender` | Log4j2 async loggers | Inkwell |
+|---|---|---|---|---|
+| Between caller and file | One lock | One queue with one lock | One lock-free ring | 32 lock-free stripes |
+| Who formats the line | Caller | Background thread | Background thread | Caller |
+| What is handed over | Nothing | Event object | Event object | Finished text bytes |
+| Survives `kill -9` | Written lines | Loses the queue | Loses the ring | Mapped ring is recovered |
 
 ## Measured
 
-Lines per second, end to end, median of 3 rounds (range). Same message, same pattern and byte-identical output for every backend, all called through `org.slf4j.Logger`. Every run is checked: all lines present, each thread's lines in order.
+![Lines written per second](docs/assets/throughput.svg)
 
-| Sink | Threads | Inkwell, mapped ring | Log4j2 2.24.3 async | Logback 1.6.5 async, buffered |
-|---|---|---|---|---|
-| discard | 1 | 16.83M (16.33-18.43) | 5.02M | 4.51M |
-| discard | 4 | 16.91M (14.59-17.83) | 4.95M | 5.19M |
-| discard | 64 | 11.68M (9.43-14.26) | 5.40M | 4.89M |
-| file | 1 | 13.74M (13.25-14.31) | 4.53M | 3.76M |
-| file | 4 | 12.80M (12.64-13.77) | 4.79M | 3.57M |
-| file | 64 | 15.65M (13.79-16.68) | 5.02M | 3.68M |
+![Time inside one logging call](docs/assets/call-time.svg)
 
-JDK 25, a 10-core Apple laptop under other load (1-minute load 13 to 15). Logback is set to never drop (`queueSize` 8192, `discardingThreshold` 0, `immediateFlush` false). Log4j2 runs all loggers asynchronous at its defaults.
+Lines per second, median of 3 rounds (range). The same call, the same pattern and byte-identical output for every backend. Every run is checked: all lines present, each thread's lines in order.
 
-Where Inkwell loses in the full run: p99.9 call latency against Log4j2 at 1 to 16 threads, and the largest out-of-order timestamp step at 16 and 64 threads. Method, every table, every change tried and everything not verified are in [docs/benchmarks.md](docs/benchmarks.md).
+| Sink | Threads | Inkwell, mapped ring | Log4j2 async | Logback async | Logback sync |
+|---|---|---|---|---|---|
+| discard | 1 | **16.83M** (16.33 to 18.43) | 5.02M | 4.51M | 3.26M |
+| discard | 4 | **16.91M** (14.59 to 17.83) | 4.95M | 5.19M | 2.43M |
+| discard | 64 | **11.68M** (9.43 to 14.26) | 5.40M | 4.89M | 2.29M |
+| file | 1 | **13.74M** (13.25 to 14.31) | 4.53M | 3.76M | 0.30M |
+| file | 4 | **12.80M** (12.64 to 13.77) | 4.79M | 3.57M | 0.19M |
+| file | 64 | **15.65M** (13.79 to 16.68) | 5.02M | 3.68M | 0.19M |
 
-## Use
+JDK 25, a 10-core Apple laptop with other applications running. Logback async is set to never drop. Log4j2 runs all loggers asynchronous at its defaults. The 24 bytes per call are the `Long` that SLF4J's `Object` parameter forces the benchmark to box, and Inkwell adds nothing to it.
 
-Requires Java 25. Put Inkwell on the classpath as the only SLF4J provider.
+**Where Inkwell loses.** Timed from each call's scheduled start, its p99.9 is 2.3 to 4.0 ms at 1 to 16 threads, against 0.016 to 0.57 ms for Log4j2. A control run with logging switched off shows the same gap, so the cause is outside the log call. It has not been found.
+
+All tables, the method and every change that was tried are in the [benchmark docs](docs/benchmarks/index.md).
+
+## Quick start
+
+Requires Java 25. Inkwell must be the only SLF4J provider on the classpath.
+
+```
+git clone https://github.com/omarmahamid/inkwell.git
+cd inkwell
+mvn install
+```
 
 ```xml
 <dependency>
@@ -36,43 +123,86 @@ Requires Java 25. Put Inkwell on the classpath as the only SLF4J provider.
 Configure it before the first logger is created:
 
 ```java
-Inkwell.configure(InkwellConfig.builder()
-        .ring(RingKind.MAPPED)
-        .ringFile(Path.of("/var/run/app/inkwell-ring.bin"))
-        .sink(Sinks.stdout())
-        .pattern("%d{ISO8601} [%thread] %-5level %logger %X - %msg%n")
-        .build());
+import inkwell.Inkwell;
+import inkwell.InkwellConfig;
+import inkwell.InkwellLoggerFactory;
+import inkwell.RingKind;
+import inkwell.Sinks;
+import java.nio.file.Path;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+
+public final class Application {
+
+    public static void main(String[] args) {
+        Inkwell.configure(InkwellConfig.builder()
+                .ring(RingKind.MAPPED)
+                .ringFile(Path.of("inkwell-ring.bin"))
+                .sink(Sinks.file(Path.of("application.log")))
+                .build());
+
+        Logger logger = LoggerFactory.getLogger(Application.class);
+        MDC.put("user", "alice");
+        logger.info("order {} placed by {}", 42L, "alice");
+
+        ((InkwellLoggerFactory) LoggerFactory.getILoggerFactory()).stop();
+    }
+
+}
 ```
 
-Or with system properties and no code:
+```
+2026-12-06 09:15:02,118 [main] INFO  Application user=alice - order 42 placed by alice
+```
+
+Or with no code:
+
+```
+java -Dinkwell.ring=mapped -Dinkwell.file=inkwell-ring.bin -Dinkwell.sink=file:application.log -jar application.jar
+```
 
 | Property | Default | Meaning |
 |---|---|---|
 | `inkwell.ring` | `heap` | `heap` or `mapped` |
-| `inkwell.file` | none | ring file, required for `mapped` |
+| `inkwell.file` | none | Ring file, required for `mapped` |
 | `inkwell.sink` | `stdout` | `stdout`, `discard` or `file:<path>` |
-| `inkwell.stripes` | next power of two at or above 2 x cores | number of stripes |
-| `inkwell.stripeBytes` | 1048576 | bytes per stripe |
-| `inkwell.windowNanos` | 250000 | how long a line is held back so lines from other threads can be ordered before it |
+| `inkwell.stripes` | smallest power of two at or above 2 x cores | Number of stripes |
+| `inkwell.stripeBytes` | `1048576` | Bytes per stripe |
+| `inkwell.windowNanos` | `250000` | How long a line is held back so earlier lines from other threads can be written first |
 
-## How it works
+Call `stop()` before the JVM exits. Inkwell installs no shutdown hook.
 
-1. The calling thread formats the full text line into a private buffer.
-2. It reserves space in one stripe of the ring with a single compare-and-set.
-3. It reads the clock, writes the timestamp, copies the line into the stripe and marks it committed.
-4. The drainer thread repeatedly takes the committed line with the smallest timestamp across all stripes, batches the bytes and writes them to the sink.
-5. When a stripe is full the caller waits for the drainer. No line is dropped.
-6. On start, a mapped ring left by a killed process is read and its committed lines are written out first.
+## Documentation
 
-[docs/architecture.md](docs/architecture.md) is the original design. It predates the measurements: it describes binary records formatted by the drainer, which measured slower than the text records used now.
+The full documentation is a MkDocs site in [`docs/`](docs/index.md).
 
-## Build
+```
+pip install -r docs/requirements.txt
+mkdocs serve
+```
+
+| Page | What is in it |
+|---|---|
+| [Getting started](docs/getting-started.md) | Dependency, first configuration, shutdown |
+| [Configuration](docs/configuration.md) | Every setting, sinks, pattern words, sizing |
+| [Examples](docs/examples.md) | MDC, exceptions, a custom sink, moving from logback |
+| [The life of one log call](docs/how-it-works/index.md) | The whole path with a sequence diagram |
+| [The ring and its stripes](docs/how-it-works/ring.md) | Memory layout, the claim, back-pressure |
+| [Formatting on the calling thread](docs/how-it-works/formatting.md) | Why a call takes 84 ns |
+| [The drainer](docs/how-it-works/drainer.md) | The timestamp merge and the ordering window |
+| [Crash recovery](docs/how-it-works/crash-recovery.md) | What survives a kill, and how it was tested |
+| [Compared with logback and Log4j2](docs/how-it-works/compared.md) | With their source code |
+| [Benchmark results](docs/benchmarks/index.md) and [method](docs/benchmarks/method.md) | Every table, including the losses |
+| [Limits and open work](docs/limits.md) | Open bugs, missing features, what is not verified |
+
+The site also has a live simulation of the three designs running side by side (`docs/assets/simulation.html`).
+
+## Build and benchmark
 
 ```
 mvn verify
 ```
-
-Benchmarks:
 
 ```
 bench/fetch-libs.sh
@@ -81,15 +211,6 @@ bench/check-text.sh
 bench/suite.sh 3 throughput bench/results/my-run.txt "1 4 64" "discard file" "logback:async-blocking-buffered log4j2:async inkwell:mapped" -Dbench.warm=400000 -Dbench.lines=2000000
 python3 bench/summarize.py bench/results/my-run.txt
 ```
-
-## Limits
-
-- Not run on Linux. Crash recovery is shown on macOS only, over 20 kill tests.
-- A single line larger than one stripe blocks its caller forever.
-- No file rotation, no JSON output, no drop policy, no checksums on records.
-- Virtual threads, exceptions, markers and very long messages are not benchmarked.
-- The timestamp is taken when the line enters the ring, so a caller that waited for space prints the later time.
-- After a crash, delivery is at least once: a line can appear twice.
 
 ## License
 

@@ -1,0 +1,121 @@
+# Benchmark results
+
+!!! warning "Read this first"
+    One machine: a 10-core Apple laptop, macOS, JDK 25, with other applications running (1-minute load 10 to 20). No Linux run. Log4j2 ran at its default settings. These numbers show what happened on this machine. They are not a claim about yours.
+
+Every run goes through `org.slf4j.Logger` with the same call, the same pattern and byte-identical output across backends. A run only counts if every line arrived and every thread's lines are in order. How that is checked is on the [method page](method.md).
+
+## Throughput
+
+Lines per second from the first call until the last line is on the sink. Median of 3 rounds, with the range for Inkwell.
+
+![Lines written per second](../assets/throughput.svg)
+
+| Sink | Threads | Inkwell, mapped ring | Log4j2 2.24.3 async | Logback 1.6.5 async | Logback 1.6.5 sync |
+|---|---|---|---|---|---|
+| discard | 1 | **16.83M** (16.33 to 18.43) | 5.02M | 4.51M | 3.26M |
+| discard | 4 | **16.91M** (14.59 to 17.83) | 4.95M | 5.19M | 2.43M |
+| discard | 64 | **11.68M** (9.43 to 14.26) | 5.40M | 4.89M | 2.29M |
+| file | 1 | **13.74M** (13.25 to 14.31) | 4.53M | 3.76M | 0.30M |
+| file | 4 | **12.80M** (12.64 to 13.77) | 4.79M | 3.57M | 0.19M |
+| file | 64 | **15.65M** (13.79 to 16.68) | 5.02M | 3.68M | 0.19M |
+
+- Logback async is set to never drop: `queueSize` 8192, `discardingThreshold` 0, `neverBlock` false, `immediateFlush` false.
+- Logback sync is at its defaults, which flush after every line.
+- Log4j2 has all loggers asynchronous, default ring size and wait strategy.
+- The sync column comes from a separate run on the same machine.
+- 53 of 54 runs passed the check. The one failure was Log4j2 losing 1 line of 2,400,000.
+
+## Time inside one call
+
+A fixed arrival rate with a target of about 50,000 calls per second in total (32,000 to 50,000 achieved), file sink. Median of 5 rounds. This is the time from entering `logger.info` to returning from it.
+
+![Time inside one logging call](../assets/call-time.svg)
+
+| Threads | Percentile | Inkwell | Log4j2 async | Logback async |
+|---|---|---|---|---|
+| 1 | p50 | **84 ns** | 833 ns | 833 ns |
+| 1 | p99 | **250 ns** | 3,000 ns | 3,166 ns |
+| 1 | p99.9 | **1,958 ns** | 11,917 ns | 11,625 ns |
+| 4 | p50 | **458 ns** | 750 ns | 1,875 ns |
+| 4 | p99 | **1,458 ns** | 4,667 ns | 8,167 ns |
+| 4 | p99.9 | **6,458 ns** | 19,750 ns | 23,625 ns |
+| 16 | p50 | **250 ns** | 1,083 ns | 750 ns |
+| 16 | p99 | **3,000 ns** | 15,500 ns | 20,875 ns |
+| 16 | p99.9 | **14,042 ns** | 72,750 ns | 64,375 ns |
+| 64 | p50 | **250 ns** | 2,042 ns | 1,208 ns |
+| 64 | p99 | **4,292 ns** | 30,250 ns | 44,292 ns |
+| 64 | p99.9 | **18,416 ns** | 384,667 ns | 251,875 ns |
+
+The clock on this machine ticks in steps of about 42 ns, so the small values are multiples of that.
+
+## Where Inkwell loses: delay against the schedule
+
+The table above times the call itself. A second measure times each call from the moment it was scheduled to start. It includes every stall of the calling thread, whoever caused it.
+
+| Threads | Percentile | Inkwell | Log4j2 async | Logback async |
+|---|---|---|---|---|
+| 1 | p99 | **292 ns** | 3,084 ns | 3,583 ns |
+| 1 | p99.9 | 2.32 ms | **0.016 ms** | 2.70 ms |
+| 4 | p99.9 | 2.64 ms | **0.57 ms** | 2.60 ms |
+| 16 | p99.9 | 3.96 ms | **0.44 ms** | 3.08 ms |
+| 64 | p99.9 | 3.09 ms | **2.37 ms** | 8.97 ms |
+
+At p99.9 Inkwell is about 5 to 145 times worse than Log4j2 at 1 to 16 threads.
+
+A control run points away from the log call as the cause. With logging switched off, so that no backend does any work, the p99.9 at 1 thread was still 2.05 ms in the Inkwell process and 1.73 ms in the logback process, against 0.0025 ms in the Log4j2 process. Something about a process running Log4j2's async context changes how the benchmark's calling thread is scheduled. What that is has not been found.
+
+## Allocation
+
+![Memory allocated by the caller per call](../assets/allocation.svg)
+
+| | Inkwell | Log4j2 async | Logback async |
+|---|---|---|---|
+| Bytes allocated by the caller per call | 24 | 80 | 369 to 376 |
+
+The benchmark passes a `long` to an `Object` parameter, which boxes it: that is the 24 bytes, and every backend pays it. Inkwell adds nothing to it.
+
+## Order across threads
+
+| | Inkwell | Log4j2 async | Logback async |
+|---|---|---|---|
+| Lines with a timestamp earlier than the line before | at most 0.002% | | up to 1.2% at 64 threads |
+| Largest backward step at 64 threads | 37 to 77 ms | 11 to 20 ms | |
+
+Lines of one thread were in order in every passing run, for every backend. An empty cell means the value was not collected for this table.
+
+## Crash recovery
+
+20 of 20 kill tests passed on macOS. See [how it was tested](../how-it-works/crash-recovery.md#how-it-was-tested).
+
+## What each change was worth
+
+Changes were measured one at a time, as two builds alternating run by run.
+
+| Change | Measured effect | Kept |
+|---|---|---|
+| Callers format the whole line, drainer only copies | +58% to +67% at 4 to 16 threads, -17% at 1 thread | yes |
+| Waiting callers park after 16 spins | 3.6x at 64 threads | yes |
+| Drainer wakes waiting callers | 2.10M to 4.73M at 64 threads, not statistically proven (p = 0.095) | yes |
+| 1 MiB stripes, not 4 MiB | +39% and +141% at 64 threads | yes |
+| Message templates compiled once | 28% less caller CPU | yes |
+| Ordering window 1 ms to 0.25 ms | +36% and +60% at 1 thread | yes |
+| Per-thread cache of the line's fixed parts | +43% and +54% at 1 thread | yes |
+| 128 stripes of 1 MiB | worse at 64 threads | no |
+| 64 stripes | inside the noise | no |
+| Drainer sleeps sooner when idle | inside the noise | no |
+| Digits written two at a time | inside the noise | no |
+| Date text cached per millisecond | inside the noise | no |
+
+Every change, with its before and after and the reason it helped or did not, is in the [lab notebook](lab-notebook.md).
+
+## How often each result was run
+
+| Result | Runs |
+|---|---|
+| Throughput table, all columns | Run twice: the original run and an independent rerun (`verify2-throughput.txt`, `verify-sync.txt`). The table shows the rerun. |
+| Call time, allocation, order, kill test, per-change effects | Run once, recorded in `bench/results/` |
+
+## Raw data
+
+Every run's raw line is in `bench/results/`. Summaries are produced with `bench/summarize.py`, and the charts on this page with `bench/charts.py`.

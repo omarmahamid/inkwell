@@ -1,0 +1,70 @@
+site_name: Inkwell
+site_description: An SLF4J 2 logging backend built for throughput, low call time and low allocation
+repo_url: https://github.com/omarmahamid/inkwell
+repo_name: omarmahamid/inkwell
+edit_uri: ""
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Home: index.md
+  - Use it:
+      - Getting started: getting-started.md
+      - Configuration: configuration.md
+      - Examples: examples.md
+  - How it works:
+      - The life of one log call: how-it-works/index.md
+      - The ring and its stripes: how-it-works/ring.md
+      - Formatting on the calling thread: how-it-works/formatting.md
+      - The drainer: how-it-works/drainer.md
+      - Crash recovery: how-it-works/crash-recovery.md
+      - Compared with logback and Log4j2: how-it-works/compared.md
+  - Live simulation: simulation.md
+  - Benchmarks:
+      - Results: benchmarks/index.md
+      - Method: benchmarks/method.md
+      - Lab notebook: benchmarks/lab-notebook.md
+  - Limits and open work: limits.md
+  - History:
+      - The original design: history/original-design.md
