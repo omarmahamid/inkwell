@@ -308,6 +308,8 @@ The site also has a live simulation of the three designs running side by side.
 mvn verify
 ```
 
+`mvn verify` runs 24 tests. 12 log through the real `org.slf4j.Logger` and check the written lines. 4 start a separate JVM: they cover the properties file, the shutdown hook, and a process that dies with lines still in the ring, which the next start must write out.
+
 ```
 bench/fetch-libs.sh
 bench/build.sh
