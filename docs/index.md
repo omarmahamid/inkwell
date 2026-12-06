@@ -4,9 +4,6 @@ Inkwell is an SLF4J 2 logging backend built for three things: many lines per sec
 
 Your code keeps calling `org.slf4j.Logger`. Inkwell replaces what happens behind it.
 
-!!! warning "Status: prototype"
-    Every number on this site was measured on one 10-core laptop running macOS. Inkwell has not been run on Linux and it lacks features a production backend needs. Read [Limits and open work](limits.md) before you depend on it.
-
 ## The idea in one picture
 
 ```mermaid
