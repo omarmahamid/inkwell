@@ -13,7 +13,7 @@ A drop-in SLF4J 2 backend. Your code does not change.
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Status](https://img.shields.io/badge/status-prototype-orange)](docs/limits.md)
 
-[Quick start](#quick-start) · [Spring Boot](#spring-boot) · [How it works](#how-it-works) · [Benchmarks](#benchmarks) · [Docs](#documentation)
+[Documentation site](https://omarmahamid.github.io/inkwell/) · [Quick start](#quick-start) · [Spring Boot](#spring-boot) · [How it works](#how-it-works) · [Benchmarks](#benchmarks)
 
 </div>
 
@@ -278,7 +278,7 @@ The full list is in [Limits and open work](docs/limits.md).
 
 ## Documentation
 
-The docs are a MkDocs site in [`docs/`](docs/index.md).
+The docs are published at **https://omarmahamid.github.io/inkwell/** and built from [`docs/`](docs/index.md) by a GitHub Action on every push. To read them locally:
 
 ```
 pip install -r docs/requirements.txt

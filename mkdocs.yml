@@ -1,4 +1,5 @@
 site_name: Inkwell
+site_url: https://omarmahamid.github.io/inkwell/
 site_description: An SLF4J 2 logging backend built for throughput, low call time and low allocation
 repo_url: https://github.com/omarmahamid/inkwell
 repo_name: omarmahamid/inkwell
