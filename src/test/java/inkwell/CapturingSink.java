@@ -8,9 +8,15 @@ final class CapturingSink implements Sink {
 
 	private final StringBuilder text = new StringBuilder();
 
+	private final boolean echo = Boolean.getBoolean("inkwell.test.echo") || System.getProperty("idea.test.cyclic.buffer.size") != null;
+
 	@Override
 	public synchronized void write(byte[] buffer, int length) {
 		this.text.append(new String(buffer, 0, length, StandardCharsets.UTF_8));
+		if (this.echo) {
+			System.out.write(buffer, 0, length);
+			System.out.flush();
+		}
 	}
 
 	@Override

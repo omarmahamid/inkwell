@@ -207,6 +207,8 @@ class LoggingThroughSlf4jTest {
 	void markersAndTheFluentApiWriteOrdinaryLines() {
 		var logger = RealLogger.named("apis");
 
+		logger.info("marker line {}", 1);
+
 		logger.info(MarkerFactory.getMarker("AUDIT"), "marker line {}", 1);
 		logger.atWarn().setMessage("fluent line {}").addArgument(2).log();
 
