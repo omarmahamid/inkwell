@@ -90,6 +90,7 @@ python3 bench/summarize.py bench/results/my-run.txt
 | `bench/profile.sh` | A run under Java Flight Recorder |
 | `bench/charts.py` | Regenerates the charts in `docs/assets` |
 | `bench/service/run.sh` | The Spring Boot service under HTTP load |
+| `bench/jmh.sh` | The JMH benchmark, `src/test/java/inkwell/LoggingBenchmark.java` |
 
 ## What this method does not cover
 

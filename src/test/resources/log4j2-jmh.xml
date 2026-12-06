@@ -1,0 +1,12 @@
+<Configuration status="WARN">
+    <Appenders>
+        <File name="FILE" fileName="/dev/null" immediateFlush="false">
+            <PatternLayout pattern="%d{ISO8601} [%thread] %-5level %logger %X - %msg%n"/>
+        </File>
+    </Appenders>
+    <Loggers>
+        <Root level="INFO">
+            <AppenderRef ref="FILE"/>
+        </Root>
+    </Loggers>
+</Configuration>

@@ -308,7 +308,7 @@ The site also has a live simulation of the three designs running side by side.
 mvn verify
 ```
 
-`mvn verify` runs 24 tests. 12 log through the real `org.slf4j.Logger` and check the written lines. 4 start a separate JVM: they cover the properties file, the shutdown hook, and a process that dies with lines still in the ring, which the next start must write out.
+`mvn verify` runs 25 tests. 12 log through the real `org.slf4j.Logger` and check the written lines. 4 start a separate JVM: they cover the properties file, the shutdown hook, and a process that dies with lines still in the ring, which the next start must write out.
 
 ```
 bench/fetch-libs.sh
@@ -319,6 +319,18 @@ python3 bench/summarize.py bench/results/my-run.txt
 ```
 
 The Spring Boot load test is in [`bench/service`](bench/service).
+
+There is also a JMH benchmark of the three backends, one class in the test folder: [`LoggingBenchmark`](src/test/java/inkwell/LoggingBenchmark.java).
+
+```
+bench/jmh.sh -t 1 -prof gc
+```
+
+| JMH, 1 thread | Inkwell | Log4j2 async | Logback async |
+|---|---|---|---|
+| `info` with two arguments, calls per second | **13.83M** | 4.99M | 5.38M |
+| `info` with no arguments, calls per second | **17.73M** | 4.92M | 5.99M |
+| Bytes allocated per call, whole JVM, no arguments | **0** | 136 | 910 |
 
 ## License
 

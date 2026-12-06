@@ -1,0 +1,42 @@
+Benchmark                                                     (backend)   Mode  Cnt           Score           Error   Units
+LoggingBenchmark.debugBelowTheLevel                             INKWELL  thrpt   10  1613975173.366 ± 177253078.495   ops/s
+LoggingBenchmark.debugBelowTheLevel:gc.alloc.rate               INKWELL  thrpt   10           0.003 ±         0.001  MB/sec
+LoggingBenchmark.debugBelowTheLevel:gc.alloc.rate.norm          INKWELL  thrpt   10          ≈ 10⁻⁶                    B/op
+LoggingBenchmark.debugBelowTheLevel:gc.count                    INKWELL  thrpt   10             ≈ 0                  counts
+LoggingBenchmark.debugBelowTheLevel                        LOG4J2_ASYNC  thrpt   10   838894633.196 ±  31017839.589   ops/s
+LoggingBenchmark.debugBelowTheLevel:gc.alloc.rate          LOG4J2_ASYNC  thrpt   10           0.003 ±         0.001  MB/sec
+LoggingBenchmark.debugBelowTheLevel:gc.alloc.rate.norm     LOG4J2_ASYNC  thrpt   10          ≈ 10⁻⁵                    B/op
+LoggingBenchmark.debugBelowTheLevel:gc.count               LOG4J2_ASYNC  thrpt   10             ≈ 0                  counts
+LoggingBenchmark.debugBelowTheLevel                       LOGBACK_ASYNC  thrpt   10  1014595804.974 ±  42250995.815   ops/s
+LoggingBenchmark.debugBelowTheLevel:gc.alloc.rate         LOGBACK_ASYNC  thrpt   10           0.003 ±         0.001  MB/sec
+LoggingBenchmark.debugBelowTheLevel:gc.alloc.rate.norm    LOGBACK_ASYNC  thrpt   10          ≈ 10⁻⁵                    B/op
+LoggingBenchmark.debugBelowTheLevel:gc.count              LOGBACK_ASYNC  thrpt   10             ≈ 0                  counts
+LoggingBenchmark.infoWithNoArguments                            INKWELL  thrpt   10    17731510.809 ±   1699076.414   ops/s
+LoggingBenchmark.infoWithNoArguments:gc.alloc.rate              INKWELL  thrpt   10           0.004 ±         0.001  MB/sec
+LoggingBenchmark.infoWithNoArguments:gc.alloc.rate.norm         INKWELL  thrpt   10          ≈ 10⁻⁴                    B/op
+LoggingBenchmark.infoWithNoArguments:gc.count                   INKWELL  thrpt   10             ≈ 0                  counts
+LoggingBenchmark.infoWithNoArguments                       LOG4J2_ASYNC  thrpt   10     4922340.655 ±    732832.953   ops/s
+LoggingBenchmark.infoWithNoArguments:gc.alloc.rate         LOG4J2_ASYNC  thrpt   10         638.300 ±        95.043  MB/sec
+LoggingBenchmark.infoWithNoArguments:gc.alloc.rate.norm    LOG4J2_ASYNC  thrpt   10         135.989 ±         0.012    B/op
+LoggingBenchmark.infoWithNoArguments:gc.count              LOG4J2_ASYNC  thrpt   10          11.000                  counts
+LoggingBenchmark.infoWithNoArguments:gc.time               LOG4J2_ASYNC  thrpt   10          36.000                      ms
+LoggingBenchmark.infoWithNoArguments                      LOGBACK_ASYNC  thrpt   10     5994168.816 ±    451521.329   ops/s
+LoggingBenchmark.infoWithNoArguments:gc.alloc.rate        LOGBACK_ASYNC  thrpt   10        5197.863 ±       391.748  MB/sec
+LoggingBenchmark.infoWithNoArguments:gc.alloc.rate.norm   LOGBACK_ASYNC  thrpt   10         909.661 ±         0.454    B/op
+LoggingBenchmark.infoWithNoArguments:gc.count             LOGBACK_ASYNC  thrpt   10          86.000                  counts
+LoggingBenchmark.infoWithNoArguments:gc.time              LOGBACK_ASYNC  thrpt   10          89.000                      ms
+LoggingBenchmark.infoWithTwoArguments                           INKWELL  thrpt   10    13825458.327 ±   1418176.466   ops/s
+LoggingBenchmark.infoWithTwoArguments:gc.alloc.rate             INKWELL  thrpt   10         318.022 ±        32.649  MB/sec
+LoggingBenchmark.infoWithTwoArguments:gc.alloc.rate.norm        INKWELL  thrpt   10          24.122 ±         0.006    B/op
+LoggingBenchmark.infoWithTwoArguments:gc.count                  INKWELL  thrpt   10           4.000                  counts
+LoggingBenchmark.infoWithTwoArguments:gc.time                   INKWELL  thrpt   10           8.000                      ms
+LoggingBenchmark.infoWithTwoArguments                      LOG4J2_ASYNC  thrpt   10     4985967.983 ±    354258.497   ops/s
+LoggingBenchmark.infoWithTwoArguments:gc.alloc.rate        LOG4J2_ASYNC  thrpt   10         760.660 ±        54.075  MB/sec
+LoggingBenchmark.infoWithTwoArguments:gc.alloc.rate.norm   LOG4J2_ASYNC  thrpt   10         159.987 ±         0.012    B/op
+LoggingBenchmark.infoWithTwoArguments:gc.count             LOG4J2_ASYNC  thrpt   10          12.000                  counts
+LoggingBenchmark.infoWithTwoArguments:gc.time              LOG4J2_ASYNC  thrpt   10          24.000                      ms
+LoggingBenchmark.infoWithTwoArguments                     LOGBACK_ASYNC  thrpt   10     5378297.580 ±    604629.598   ops/s
+LoggingBenchmark.infoWithTwoArguments:gc.alloc.rate       LOGBACK_ASYNC  thrpt   10        6142.338 ±       690.052  MB/sec
+LoggingBenchmark.infoWithTwoArguments:gc.alloc.rate.norm  LOGBACK_ASYNC  thrpt   10        1197.666 ±         0.411    B/op
+LoggingBenchmark.infoWithTwoArguments:gc.count            LOGBACK_ASYNC  thrpt   10         101.000                  counts
+LoggingBenchmark.infoWithTwoArguments:gc.time             LOGBACK_ASYNC  thrpt   10         114.000                      ms

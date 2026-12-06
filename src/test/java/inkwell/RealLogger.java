@@ -14,6 +14,7 @@ final class RealLogger {
 	private static final boolean ECHO = Boolean.getBoolean("inkwell.test.echo") || System.getProperty("idea.test.cyclic.buffer.size") != null;
 
 	static {
+		System.setProperty("slf4j.provider", InkwellServiceProvider.class.getName());
 		try {
 			var directory = Files.createTempDirectory("inkwell-test");
 			LOG = new LogFile(directory.resolve("application.log"));

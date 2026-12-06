@@ -84,6 +84,40 @@ The benchmark passes a `long` to an `Object` parameter, which boxes it: that is 
 
 Lines of one thread were in order in every passing run, for every backend. An empty cell means the value was not collected for this table.
 
+## JMH
+
+The same comparison as a JMH benchmark: one class, `src/test/java/inkwell/LoggingBenchmark.java`, with the backend as a parameter. JMH starts a fresh JVM for each backend, and the setup fails the run if SLF4J bound to anything else. All three write the same pattern through a file appender to `/dev/null`.
+
+Calls per second, 2 forks x 5 iterations of 2 seconds, with JMH's 99.9% error:
+
+| Benchmark | Threads | Inkwell | Log4j2 async | Logback async |
+|---|---|---|---|---|
+| `infoWithTwoArguments` | 1 | **13.83M** ± 1.42M | 4.99M ± 0.35M | 5.38M ± 0.60M |
+| `infoWithTwoArguments` | 4 | **14.17M** ± 1.70M | 4.40M ± 0.57M | 5.03M ± 0.40M |
+| `infoWithNoArguments` | 1 | **17.73M** ± 1.70M | 4.92M ± 0.73M | 5.99M ± 0.45M |
+| `debugBelowTheLevel` | 1 | **1,614M** ± 177M | 839M ± 31M | 1,015M ± 42M |
+
+Bytes allocated per call by the whole JVM, calling and background threads together (JMH's `gc` profiler, 1 thread):
+
+| Benchmark | Inkwell | Log4j2 async | Logback async |
+|---|---|---|---|
+| `infoWithTwoArguments` | **24** | 160 | 1,198 |
+| `infoWithNoArguments` | **0** | 136 | 910 |
+| `debugBelowTheLevel` | 0 | 0 | 0 |
+
+How to read it:
+
+- **It agrees with the harness above.** JMH gives 13.8M against about 5M at 1 thread. The harness gave 13.74M against 4.53M and 3.76M to a file.
+- **With no arguments Inkwell allocates nothing at all,** in any thread. The 24 bytes with two arguments are the boxed `Long`.
+- **These allocation figures are higher than the ones in the Allocation section** because they count the background thread too, not only the caller.
+- **`debugBelowTheLevel` is a call that does nothing.** At over a billion calls a second the JIT has removed most of it, so only the order of magnitude means something: a disabled call costs about a nanosecond in all three.
+- **JMH does not count lines.** Output goes to `/dev/null`, so this run cannot prove that nothing was dropped. All three are configured to block when full. The harness above is the one that checks every line.
+
+```
+bench/jmh.sh -t 1 -prof gc
+bench/jmh.sh infoWithTwoArguments -t 4
+```
+
 ## Inside a Spring Boot service
 
 The same service built with Inkwell and with logback, under HTTP load. Requests per second, median of 3 rounds.
@@ -130,6 +164,7 @@ Every change, with its before and after and the reason it helped or did not, is 
 | Throughput table, all columns | Run twice: the original run and an independent rerun (`verify2-throughput.txt`, `verify-sync.txt`). The table shows the rerun. |
 | Call time, allocation, order, kill test, per-change effects | Run once, recorded in `bench/results/` |
 | Spring Boot service | 3 rounds after one probe round, `service.txt` and `service-probe.txt` |
+| JMH | 2 forks x 5 iterations after a short smoke run, `jmh-1-thread.txt` and `jmh-4-threads.txt` |
 
 ## Raw data
 

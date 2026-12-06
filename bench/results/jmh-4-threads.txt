@@ -1,0 +1,4 @@
+Benchmark                                  (backend)   Mode  Cnt         Score         Error  Units
+LoggingBenchmark.infoWithTwoArguments        INKWELL  thrpt   10  14165955.849 ± 1700085.303  ops/s
+LoggingBenchmark.infoWithTwoArguments   LOG4J2_ASYNC  thrpt   10   4404907.711 ±  566295.308  ops/s
+LoggingBenchmark.infoWithTwoArguments  LOGBACK_ASYNC  thrpt   10   5028881.684 ±  397179.407  ops/s

@@ -104,6 +104,7 @@ class SeparateProcessTest {
 	private static Child run(Path classpathDirectory, List<String> jvmOptions, String... arguments) throws IOException, InterruptedException {
 		var command = new ArrayList<String>();
 		command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
+		command.add("-Dslf4j.provider=" + InkwellServiceProvider.class.getName());
 		command.addAll(jvmOptions);
 		command.add("-cp");
 		command.add(classpathDirectory + File.pathSeparator + System.getProperty("java.class.path"));
