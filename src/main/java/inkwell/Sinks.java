@@ -28,6 +28,18 @@ public final class Sinks {
 		return new StreamSink(new FileOutputStream(FileDescriptor.out));
 	}
 
+	public static Sink all(Sink... sinks) {
+		if (sinks == null || sinks.length == 0) {
+			throw new IllegalArgumentException("At least one sink is needed");
+		}
+		for (var sink : sinks) {
+			if (sink == null) {
+				throw new IllegalArgumentException("A sink can not be null");
+			}
+		}
+		return new FanOutSink(sinks);
+	}
+
 	public static Sink discard() {
 		return new DiscardSink();
 	}

@@ -119,6 +119,7 @@ A line logged after `stop()` has returned is discarded. The call returns, it nev
 | `Sinks.file(Path)` | A file, opened for append and created if missing | No rotation. No `fsync`: the bytes are handed to the operating system. |
 | `Sinks.stdout()` | Standard output, file descriptor 1 | Flushes after every batch. |
 | `Sinks.stream(OutputStream)` | Any stream | Flushes after every batch. `close` flushes but does not close the stream. |
+| `Sinks.all(Sink...)` | Every sink given, in order | For example the console and a file: `Sinks.all(Sinks.stdout(), Sinks.file(path))`. |
 | `Sinks.discard()` | Nowhere | For measuring. |
 
 A sink is called by the drainer thread only, one batch at a time. To write your own, implement `inkwell.Sink`:

@@ -13,8 +13,6 @@ final class LogFile {
 
 	private final Path file;
 
-	private final boolean echo = Boolean.getBoolean("inkwell.test.echo") || System.getProperty("idea.test.cyclic.buffer.size") != null;
-
 	LogFile(Path file) {
 		this.file = file;
 	}
@@ -41,9 +39,6 @@ final class LogFile {
 		while (true) {
 			var lines = linesWith(token);
 			if (lines.size() >= count) {
-				if (this.echo && lines.size() <= 20) {
-					lines.forEach(System.out::println);
-				}
 				return lines;
 			}
 			if (System.nanoTime() > deadline) {

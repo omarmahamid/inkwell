@@ -35,6 +35,20 @@ class EngineTest {
 	}
 
 	@Test
+	void everySinkOfAGroupReceivesEveryLine() {
+		var first = new ByteArrayOutputStream();
+		var second = new ByteArrayOutputStream();
+		var engine = engine(Sinks.all(Sinks.stream(first), Sinks.stream(second)));
+		engine.start();
+
+		engine.writer().write(INFO, LOGGER, "to both {}", 1, 7L, null, null);
+		engine.stop();
+
+		assertThat(first.toString(StandardCharsets.UTF_8)).endsWith("- to both 7\n");
+		assertThat(second.toString(StandardCharsets.UTF_8)).isEqualTo(first.toString(StandardCharsets.UTF_8));
+	}
+
+	@Test
 	void loggingAfterStopReturnsInsteadOfBlocking() {
 		var engine = engine(Sinks.discard());
 		engine.start();

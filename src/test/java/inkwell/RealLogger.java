@@ -11,6 +11,8 @@ final class RealLogger {
 
 	static final LogFile LOG;
 
+	private static final boolean ECHO = Boolean.getBoolean("inkwell.test.echo") || System.getProperty("idea.test.cyclic.buffer.size") != null;
+
 	static {
 		try {
 			var directory = Files.createTempDirectory("inkwell-test");
@@ -18,7 +20,7 @@ final class RealLogger {
 			Inkwell.configure(InkwellConfig.builder()
 					.ring(RingKind.MAPPED)
 					.ringFile(directory.resolve("ring.bin"))
-					.sink(Sinks.file(LOG.path()))
+					.sink(ECHO ? Sinks.all(Sinks.stream(System.out), Sinks.file(LOG.path())) : Sinks.file(LOG.path()))
 					.level(Level.INFO)
 					.level("levels.debugged", Level.DEBUG)
 					.level("levels.quiet", Level.WARN)
