@@ -84,6 +84,20 @@ The benchmark passes a `long` to an `Object` parameter, which boxes it: that is 
 
 Lines of one thread were in order in every passing run, for every backend. An empty cell means the value was not collected for this table.
 
+## Inside a Spring Boot service
+
+The same service built with Inkwell and with logback, under HTTP load. Requests per second, median of 3 rounds.
+
+![A Spring Boot service under HTTP load](../assets/service.svg)
+
+| Log lines per request | Inkwell | Logback async | Logback sync |
+|---|---|---|---|
+| 0, the control | 58,505 | 72,256 | 58,422 |
+| 10 | **56,758** | 28,668 | 17,947 |
+| 50 | **49,906** | 6,363 | 4,044 |
+
+The control row shows the noise of this test: about 25%. All 27 runs wrote exactly the expected number of lines. The ranges, the p99 values, the setup and the limits of this test are on the [Spring Boot page](../spring-boot.md#measured-under-http-load).
+
 ## Crash recovery
 
 20 of 20 kill tests passed on macOS. See [how it was tested](../how-it-works/crash-recovery.md#how-it-was-tested).
@@ -115,6 +129,7 @@ Every change, with its before and after and the reason it helped or did not, is 
 |---|---|
 | Throughput table, all columns | Run twice: the original run and an independent rerun (`verify2-throughput.txt`, `verify-sync.txt`). The table shows the rerun. |
 | Call time, allocation, order, kill test, per-change effects | Run once, recorded in `bench/results/` |
+| Spring Boot service | 3 rounds after one probe round, `service.txt` and `service-probe.txt` |
 
 ## Raw data
 

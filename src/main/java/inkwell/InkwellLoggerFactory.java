@@ -3,7 +3,6 @@ package inkwell;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.Logger;
-import org.slf4j.event.Level;
 
 public final class InkwellLoggerFactory implements ILoggerFactory {
 
@@ -11,16 +10,16 @@ public final class InkwellLoggerFactory implements ILoggerFactory {
 
 	private final Engine engine;
 
-	private final Level level;
+	private final LevelRules levels;
 
-	InkwellLoggerFactory(Engine engine, Level level) {
+	InkwellLoggerFactory(Engine engine, LevelRules levels) {
 		this.engine = engine;
-		this.level = level;
+		this.levels = levels;
 	}
 
 	@Override
 	public Logger getLogger(String name) {
-		return this.loggers.computeIfAbsent(name, key -> new InkwellLogger(key, this.engine.writer(), this.level));
+		return this.loggers.computeIfAbsent(name, key -> new InkwellLogger(key, this.engine.writer(), this.levels.levelFor(key)));
 	}
 
 	public long recoveredRecords() {

@@ -72,6 +72,9 @@ long claim(int stripe, int size) {
         var pad = offset + size > this.stripeBytes ? this.stripeBytes - offset : 0;
         var clean = (long) LONG.getAcquire(this.segment, cleanAt);
         if (tail + pad + size >= clean + this.stripeBytes) {
+            if (this.waiters[stripe].closed()) {
+                return NO_SPACE;
+            }
             if (spins < SPINS_BEFORE_WAIT) {
                 spins++;
                 Thread.onSpinWait();
@@ -102,6 +105,8 @@ Read it in four parts.
 **2. Would it cross the end of the stripe?** A record is never split. If it does not fit before the end, the rest of the stripe is filled with a pad record and the real record starts at offset 0.
 
 **3. Is there room?** The stripe is full when the new tail would reach `clean + stripeBytes`. The comparison is `>=`, not `>`, so one slot always stays free. Without that, a completely full stripe would let the drainer read the slot at the tail, which still holds the previous lap's record. That bug was found by the benchmark's correctness check and fixed this way.
+
+If the stripe is full and Inkwell has stopped, or its sink has failed, the claim returns `NO_SPACE` and the line is discarded. Nobody will ever free the space, so waiting would never end.
 
 **4. Compare-and-set.** If `tail` is still the value read in part 1, it moves forward and the bytes belong to this thread. If another thread moved it first, the loop starts again. Nobody sleeps on this path.
 
@@ -157,7 +162,7 @@ void awaitCleanPast(MemorySegment segment, long cleanAt, long seenClean) {
     this.lock.lock();
     try {
         this.waiting++;
-        while ((long) LONG.getVolatile(segment, cleanAt) == seenClean) {
+        while (!this.closed && (long) LONG.getVolatile(segment, cleanAt) == seenClean) {
             this.released.awaitUninterruptibly();
         }
     } finally {
@@ -198,4 +203,4 @@ The order matters:
 ## Hazards of this design
 
 - **A stalled claimer blocks its stripe.** If a thread is descheduled between claim and commit, the drainer cannot pass its record, and the stripe fills behind it. Other stripes keep flowing. At 64 threads on 10 cores this is the measured limiter.
-- **A record larger than one stripe can never be claimed.** `claim` loops forever. This is an open bug, see [Limits](../limits.md).
+- **A record must fit in half a stripe.** A record that wraps needs padding of up to its own size, so only records of at most half a stripe can always be claimed. `RecordWriter` cuts longer lines to that length before it claims.

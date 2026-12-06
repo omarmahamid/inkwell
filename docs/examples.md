@@ -77,6 +77,26 @@ Inkwell.configure(InkwellConfig.builder()
 
 `Level` is `org.slf4j.event.Level`. A call below the level returns after one integer comparison.
 
+## Levels per logger
+
+```java
+Inkwell.configure(InkwellConfig.builder()
+        .ring(RingKind.HEAP)
+        .sink(Sinks.stdout())
+        .level(Level.INFO)
+        .level("org.springframework", Level.WARN)
+        .level("com.example.orders", Level.DEBUG)
+        .build());
+```
+
+Or in `inkwell.properties`:
+
+```properties
+inkwell.level=INFO
+inkwell.level.org.springframework=WARN
+inkwell.level.com.example.orders=DEBUG
+```
+
 ## A custom sink
 
 A sink receives batches of finished lines from the drainer thread. This one counts bytes and forwards them to another sink.
@@ -123,16 +143,26 @@ Rules for a sink:
 - Only the drainer thread calls it. It needs no locking of its own.
 - `buffer` is reused. Copy the bytes if you keep them after `write` returns.
 - Time spent in `write` is time the drainer is not draining. A slow sink fills the ring, and then callers wait.
-- An `IOException` from `write` stops the drainer. Callers then block when their stripe fills.
+- An `IOException` from `write` stops the drainer. The error is printed once, and lines logged from then on are discarded. Callers do not block.
 
 ## Stop cleanly
 
 ```java
-var factory = (InkwellLoggerFactory) LoggerFactory.getILoggerFactory();
-Runtime.getRuntime().addShutdownHook(new Thread(factory::stop));
+Inkwell.configure(InkwellConfig.builder()
+        .ring(RingKind.HEAP)
+        .sink(Sinks.stdout())
+        .shutdownHook(true)
+        .build());
 ```
 
-`stop()` drains every accepted line, closes the sink and marks the ring file as cleanly shut down.
+Or stop it yourself, when you need to control the order:
+
+```java
+var factory = (InkwellLoggerFactory) LoggerFactory.getILoggerFactory();
+factory.stop();
+```
+
+`stop()` drains every accepted line, closes the sink and marks the ring file as cleanly shut down. Calling it twice is harmless.
 
 ## Find out whether the last run crashed
 
@@ -151,10 +181,10 @@ if (recovered > 0) {
 | Logback | Inkwell |
 |---|---|
 | `logback-classic` dependency | `inkwell` dependency, `logback-classic` removed |
-| `logback.xml` | `Inkwell.configure(...)` or `-Dinkwell.*` properties |
+| `logback.xml` | `inkwell.properties`, or `Inkwell.configure(...)` |
 | `<pattern>` | `.pattern(...)`, with the [supported words](configuration.md#pattern) only |
-| `<root level="INFO">` | `.level(Level.INFO)` |
-| Per-logger levels | Not supported |
+| `<root level="INFO">` | `inkwell.level=INFO` |
+| `<logger name="x" level="DEBUG"/>` | `inkwell.level.x=DEBUG` |
 | `FileAppender` | `Sinks.file(path)` |
 | `ConsoleAppender` | `Sinks.stdout()` |
 | `RollingFileAppender` | Not supported |

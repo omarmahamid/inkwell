@@ -7,3 +7,6 @@ bench/lib/
 .DS_Store
 *.jfr
 site/
+examples/**/target/
+bench/service/target/
+*.bin

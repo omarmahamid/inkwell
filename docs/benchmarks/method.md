@@ -89,6 +89,7 @@ python3 bench/summarize.py bench/results/my-run.txt
 | `bench/kill-test.sh` | The crash-recovery test |
 | `bench/profile.sh` | A run under Java Flight Recorder |
 | `bench/charts.py` | Regenerates the charts in `docs/assets` |
+| `bench/service/run.sh` | The Spring Boot service under HTTP load |
 
 ## What this method does not cover
 
@@ -96,4 +97,4 @@ python3 bench/summarize.py bench/results/my-run.txt
 - Log4j2 beyond its defaults: wait strategy, ring size, garbage-free appenders.
 - Other fast backends, such as Chronicle Logger.
 - Virtual threads, exceptions, markers, more than two arguments, non-ASCII text and very long messages. They work, and they are not benchmarked.
-- A real service. Every number is a logging microbenchmark.
+- A production service. One small Spring Boot service was [measured under HTTP load](../spring-boot.md#measured-under-http-load). Every other number is a logging microbenchmark.

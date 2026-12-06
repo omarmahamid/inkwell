@@ -1,9 +1,15 @@
 package inkwell;
 
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
 import org.slf4j.event.Level;
 
 public final class InkwellConfig {
+
+	private static final String LOGGER_LEVEL_PREFIX = "inkwell.level.";
 
 	private final RingKind ring;
 
@@ -20,6 +26,10 @@ public final class InkwellConfig {
 	private final String pattern;
 
 	private final long orderingWindowNanos;
+
+	private final Map<String, Level> loggerLevels;
+
+	private final boolean shutdownHook;
 
 	private InkwellConfig(Builder builder) {
 		if (Integer.bitCount(builder.stripes) != 1) {
@@ -42,22 +52,54 @@ public final class InkwellConfig {
 		this.level = builder.level;
 		this.pattern = builder.pattern;
 		this.orderingWindowNanos = builder.orderingWindowNanos;
+		this.loggerLevels = Map.copyOf(builder.loggerLevels);
+		this.shutdownHook = builder.shutdownHook;
 	}
 
 	public static Builder builder() {
 		return new Builder();
 	}
 
-	static InkwellConfig fromSystemProperties() {
+	static InkwellConfig fromProperties(Properties properties) {
 		var builder = builder();
-		var ring = System.getProperty("inkwell.ring", "heap");
-		builder.ring(RingKind.valueOf(ring.toUpperCase(java.util.Locale.ROOT)));
-		var file = System.getProperty("inkwell.file");
+		var ring = properties.getProperty("inkwell.ring", "heap");
+		builder.ring(RingKind.valueOf(ring.trim().toUpperCase(Locale.ROOT)));
+		var file = properties.getProperty("inkwell.file");
 		if (file != null) {
-			builder.ringFile(Path.of(file));
+			builder.ringFile(Path.of(file.trim()));
 		}
-		var sink = System.getProperty("inkwell.sink", "stdout");
-		builder.sink(switch (sink) {
+		var stripes = properties.getProperty("inkwell.stripes");
+		if (stripes != null) {
+			builder.stripes(Integer.parseInt(stripes.trim()));
+		}
+		var stripeBytes = properties.getProperty("inkwell.stripeBytes");
+		if (stripeBytes != null) {
+			builder.stripeBytes(Integer.parseInt(stripeBytes.trim()));
+		}
+		var window = properties.getProperty("inkwell.windowNanos");
+		if (window != null) {
+			builder.orderingWindowNanos(Long.parseLong(window.trim()));
+		}
+		var pattern = properties.getProperty("inkwell.pattern");
+		if (pattern != null) {
+			builder.pattern(pattern);
+		}
+		var level = properties.getProperty("inkwell.level");
+		if (level != null) {
+			builder.level(levelOf(level));
+		}
+		for (var name : properties.stringPropertyNames()) {
+			if (name.startsWith(LOGGER_LEVEL_PREFIX)) {
+				builder.level(name.substring(LOGGER_LEVEL_PREFIX.length()), levelOf(properties.getProperty(name)));
+			}
+		}
+		builder.shutdownHook(Boolean.parseBoolean(properties.getProperty("inkwell.shutdownHook", "false").trim()));
+		builder.sink(sinkOf(properties.getProperty("inkwell.sink", "stdout").trim()));
+		return builder.build();
+	}
+
+	private static Sink sinkOf(String sink) {
+		return switch (sink) {
 			case "stdout" -> Sinks.stdout();
 			case "discard" -> Sinks.discard();
 			default -> {
@@ -66,8 +108,15 @@ public final class InkwellConfig {
 				}
 				yield Sinks.file(Path.of(sink.substring("file:".length())));
 			}
-		});
-		return builder.build();
+		};
+	}
+
+	private static Level levelOf(String name) {
+		try {
+			return Level.valueOf(name.trim().toUpperCase(Locale.ROOT));
+		} catch (IllegalArgumentException e) {
+			throw new IllegalArgumentException("The level must be one of TRACE, DEBUG, INFO, WARN, ERROR, got " + name, e);
+		}
 	}
 
 	RingKind ring() {
@@ -102,6 +151,14 @@ public final class InkwellConfig {
 		return this.orderingWindowNanos;
 	}
 
+	Map<String, Level> loggerLevels() {
+		return this.loggerLevels;
+	}
+
+	boolean shutdownHook() {
+		return this.shutdownHook;
+	}
+
 	public static final class Builder {
 
 		private RingKind ring = RingKind.MAPPED;
@@ -119,6 +176,10 @@ public final class InkwellConfig {
 		private String pattern = "%d{ISO8601} [%thread] %-5level %logger %X - %msg%n";
 
 		private long orderingWindowNanos = Long.getLong("inkwell.windowNanos", 250_000L);
+
+		private final Map<String, Level> loggerLevels = new HashMap<>();
+
+		private boolean shutdownHook;
 
 		private Builder() {
 		}
@@ -156,6 +217,22 @@ public final class InkwellConfig {
 				throw new IllegalArgumentException("The level can not be null");
 			}
 			this.level = level;
+			return this;
+		}
+
+		public Builder level(String logger, Level level) {
+			if (logger == null || logger.isEmpty()) {
+				throw new IllegalArgumentException("The logger name can not be empty");
+			}
+			if (level == null) {
+				throw new IllegalArgumentException("The level can not be null");
+			}
+			this.loggerLevels.put(logger, level);
+			return this;
+		}
+
+		public Builder shutdownHook(boolean shutdownHook) {
+			this.shutdownHook = shutdownHook;
 			return this;
 		}
 

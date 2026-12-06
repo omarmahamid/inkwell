@@ -25,6 +25,8 @@ final class RecordWriter {
 
 	private final int stripeMask;
 
+	private final int largestRecord;
+
 	private final MessageTemplate[] templates = new MessageTemplate[256];
 
 	RecordWriter(Ring ring, Clock clock, InkwellMdcAdapter mdc, PatternLayout layout) {
@@ -34,6 +36,7 @@ final class RecordWriter {
 		this.layout = layout;
 		this.segment = ring.segment();
 		this.stripeMask = ring.stripes() - 1;
+		this.largestRecord = (int) (ring.stripeBytes() / 2);
 	}
 
 	void write(int level, byte[] logger, String template, int argCount, Object first, Object second, Object[] rest) {
@@ -61,12 +64,19 @@ final class RecordWriter {
 		var bound = RecordLayout.aligned(RecordLayout.PAYLOAD + this.layout.lineBound(context, level, logger, messageBound));
 		var r = context.scratch().length >= bound ? context.scratch() : new byte[bound];
 		var end = this.layout.format(r, RecordLayout.PAYLOAD, level, logger, context, templateText, argCount, a, b, more);
+		var stored = Math.min(end, this.largestRecord);
 		r[RecordLayout.KIND] = Ring.KIND_LOG;
-		INT_AT.set(r, RecordLayout.TEXT_LENGTH, end - RecordLayout.PAYLOAD);
-		var aligned = RecordLayout.aligned(end);
+		INT_AT.set(r, RecordLayout.TEXT_LENGTH, stored - RecordLayout.PAYLOAD);
+		var aligned = RecordLayout.aligned(stored);
 		var record = this.ring.claim(stripeOf(Thread.currentThread()), aligned);
+		if (record == Ring.NO_SPACE) {
+			return;
+		}
 		var timestamp = this.clock.now();
 		this.layout.stamp(r, RecordLayout.PAYLOAD, end, timestamp, level, logger, thread, mdcBytes);
+		if (stored < end) {
+			r[stored - 1] = '\n';
+		}
 		LONG_AT.set(r, RecordLayout.TIMESTAMP, timestamp);
 		MemorySegment.copy(r, Integer.BYTES, this.segment, ValueLayout.JAVA_BYTE, record + Integer.BYTES, aligned - Integer.BYTES);
 		this.ring.commit(record, aligned);

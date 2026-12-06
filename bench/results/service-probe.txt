@@ -1,0 +1,9 @@
+variant=logback-sync lines=0 round=1 rps=57786.74 p50_ms=0 p99_ms=2 max_ms=93 failed=0 written=0 expected=0 gate=PASS load1=7.14
+variant=logback-async lines=0 round=1 rps=74024.98 p50_ms=0 p99_ms=1 max_ms=19 failed=0 written=0 expected=0 gate=PASS load1=7.45
+variant=inkwell lines=0 round=1 rps=46529.68 p50_ms=1 p99_ms=3 max_ms=83 failed=0 written=0 expected=0 gate=PASS load1=7.90
+variant=logback-sync lines=10 round=1 rps=16449.79 p50_ms=1 p99_ms=9 max_ms=56 failed=0 written=1800000 expected=1800000 gate=PASS load1=7.98
+variant=logback-async lines=10 round=1 rps=29348.45 p50_ms=0 p99_ms=22 max_ms=63 failed=0 written=1800000 expected=1800000 gate=PASS load1=9.23
+variant=inkwell lines=10 round=1 rps=64485.84 p50_ms=0 p99_ms=1 max_ms=69 failed=0 written=1800000 expected=1800000 gate=PASS load1=8.57
+variant=logback-sync lines=50 round=1 rps=4238.35 p50_ms=6 p99_ms=29 max_ms=124 failed=0 written=9000000 expected=9000000 gate=PASS load1=8.09
+variant=logback-async lines=50 round=1 rps=6763.76 p50_ms=0 p99_ms=30 max_ms=113 failed=0 written=9000000 expected=9000000 gate=PASS load1=11.51
+variant=inkwell lines=50 round=1 rps=66183.94 p50_ms=0 p99_ms=1 max_ms=15 failed=0 written=9000000 expected=9000000 gate=PASS load1=8.56

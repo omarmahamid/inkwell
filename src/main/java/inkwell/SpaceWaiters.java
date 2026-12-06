@@ -16,15 +16,31 @@ final class SpaceWaiters {
 
 	private volatile int waiting;
 
+	private volatile boolean closed;
+
 	void awaitCleanPast(MemorySegment segment, long cleanAt, long seenClean) {
 		this.lock.lock();
 		try {
 			this.waiting++;
-			while ((long) LONG.getVolatile(segment, cleanAt) == seenClean) {
+			while (!this.closed && (long) LONG.getVolatile(segment, cleanAt) == seenClean) {
 				this.released.awaitUninterruptibly();
 			}
 		} finally {
 			this.waiting--;
+			this.lock.unlock();
+		}
+	}
+
+	boolean closed() {
+		return this.closed;
+	}
+
+	void close() {
+		this.closed = true;
+		this.lock.lock();
+		try {
+			this.released.signalAll();
+		} finally {
 			this.lock.unlock();
 		}
 	}

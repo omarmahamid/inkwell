@@ -53,6 +53,7 @@ nav:
       - Getting started: getting-started.md
       - Configuration: configuration.md
       - Examples: examples.md
+      - Spring Boot: spring-boot.md
   - How it works:
       - The life of one log call: how-it-works/index.md
       - The ring and its stripes: how-it-works/ring.md

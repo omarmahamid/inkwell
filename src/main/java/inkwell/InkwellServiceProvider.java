@@ -15,10 +15,13 @@ public final class InkwellServiceProvider implements SLF4JServiceProvider {
 
 	private final InkwellLoggerFactory loggerFactory;
 
+	private final boolean shutdownHook;
+
 	public InkwellServiceProvider() {
 		var config = Inkwell.config();
 		this.engine = new Engine(config, this.mdcAdapter);
-		this.loggerFactory = new InkwellLoggerFactory(this.engine, config.level());
+		this.loggerFactory = new InkwellLoggerFactory(this.engine, new LevelRules(config.level(), config.loggerLevels()));
+		this.shutdownHook = config.shutdownHook();
 	}
 
 	@Override
@@ -44,6 +47,9 @@ public final class InkwellServiceProvider implements SLF4JServiceProvider {
 	@Override
 	public void initialize() {
 		this.engine.start();
+		if (this.shutdownHook) {
+			Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().name("inkwell-shutdown").unstarted(this.engine::stop));
+		}
 	}
 
 }

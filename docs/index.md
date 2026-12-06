@@ -62,6 +62,7 @@ Inkwell does not win everywhere. Its worst-case delay under a fixed arrival rate
 | Add it to a project | [Getting started](getting-started.md) |
 | See every setting | [Configuration](configuration.md) |
 | Copy working code | [Examples](examples.md) |
+| Use it in a Spring Boot service | [Spring Boot](spring-boot.md) |
 | Understand the design | [The life of one log call](how-it-works/index.md) |
 | Watch the three designs run side by side | [Live simulation](simulation.md) |
 | Check the numbers | [Benchmark results](benchmarks/index.md) and [method](benchmarks/method.md) |

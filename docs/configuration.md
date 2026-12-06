@@ -1,6 +1,31 @@
 # Configuration
 
-There are two ways to configure Inkwell. Code wins: if `Inkwell.configure` was called, the `inkwell.ring`, `inkwell.file` and `inkwell.sink` system properties are ignored.
+There are three ways to configure Inkwell.
+
+| Way | Use it when |
+|---|---|
+| An `inkwell.properties` file on the classpath | A service or any application with `static final` loggers. Needs no code. |
+| `-Dinkwell.*` system properties | You want to override the file for one run |
+| `Inkwell.configure(...)` in code | You need a custom sink, or you build the configuration yourself |
+
+Order of precedence: code, then system properties, then the file, then the defaults. If `Inkwell.configure` was called, the file and the system properties for the ring, sink, levels and pattern are ignored.
+
+## With a properties file
+
+Put `inkwell.properties` in `src/main/resources`:
+
+```properties
+inkwell.ring=mapped
+inkwell.file=/var/run/app/inkwell-ring.bin
+inkwell.sink=stdout
+inkwell.level=INFO
+inkwell.level.org.springframework=WARN
+inkwell.level.com.example.orders=DEBUG
+inkwell.pattern=%d{ISO8601} [%thread] %-5level %logger %X - %msg%n
+inkwell.shutdownHook=true
+```
+
+Inkwell reads it when SLF4J creates the first logger, so it works no matter which class asks first.
 
 ## In code
 
@@ -12,6 +37,9 @@ Inkwell.configure(InkwellConfig.builder()
         .stripeBytes(1 << 20)
         .sink(Sinks.file(Path.of("/var/log/app/application.log")))
         .level(Level.INFO)
+        .level("org.springframework", Level.WARN)
+        .level("com.example.orders", Level.DEBUG)
+        .shutdownHook(true)
         .pattern("%d{ISO8601} [%thread] %-5level %logger %X - %msg%n")
         .orderingWindowNanos(250_000L)
         .build());
@@ -24,7 +52,9 @@ Inkwell.configure(InkwellConfig.builder()
 | `stripes(int)` | smallest power of two at or above 2 x cores | Number of independent lanes in the ring. Must be a power of two. |
 | `stripeBytes(int)` | `1048576` (1 MiB) | Size of each stripe. Must be a power of two, at least 4096. |
 | `sink(Sink)` | none, required | Where lines are written. See [Sinks](#sinks). |
-| `level(Level)` | `INFO` | The lowest level that is written. One threshold for all loggers. |
+| `level(Level)` | `INFO` | The lowest level that is written, for every logger without a rule of its own. |
+| `level(String, Level)` | none | A level for one logger and everything below it. See [Levels](#levels). |
+| `shutdownHook(boolean)` | `false` | Registers a JVM shutdown hook that calls `stop()`. See [Shutdown](#shutdown). |
 | `pattern(String)` | `%d{ISO8601} [%thread] %-5level %logger %X - %msg%n` | The line layout. See [Pattern](#pattern). |
 | `orderingWindowNanos(long)` | `250000` (0.25 ms) | How long the drainer holds a line back so that lines from other threads with an earlier timestamp can be written first. |
 
@@ -34,6 +64,8 @@ Inkwell.configure(InkwellConfig.builder()
 
 ## With system properties
 
+Every key of the properties file can also be given as a `-D` flag.
+
 | Property | Default | Meaning |
 |---|---|---|
 | `inkwell.ring` | `heap` | `heap` or `mapped`. |
@@ -42,8 +74,40 @@ Inkwell.configure(InkwellConfig.builder()
 | `inkwell.stripes` | smallest power of two at or above 2 x cores | Also sets the builder's default. |
 | `inkwell.stripeBytes` | `1048576` | Also sets the builder's default. |
 | `inkwell.windowNanos` | `250000` | Also sets the builder's default. |
+| `inkwell.level` | `INFO` | `TRACE`, `DEBUG`, `INFO`, `WARN` or `ERROR`. |
+| `inkwell.level.<logger>` | none | A level for one logger and everything below it. |
+| `inkwell.pattern` | see [Pattern](#pattern) | The line layout. |
+| `inkwell.shutdownHook` | `false` | `true` registers a JVM shutdown hook that calls `stop()`. |
 
-The level and the pattern have no system property. Set them in code.
+## Levels
+
+A logger takes the level of the longest configured name that matches it on a dot boundary. Without a match it takes the root level.
+
+```properties
+inkwell.level=INFO
+inkwell.level.org.springframework=WARN
+inkwell.level.org.springframework.web=DEBUG
+```
+
+| Logger | Level | Why |
+|---|---|---|
+| `org.springframework.web.servlet.DispatcherServlet` | `DEBUG` | `org.springframework.web` is the longest match |
+| `org.springframework.boot.SpringApplication` | `WARN` | `org.springframework` matches |
+| `com.zaxxer.hikari.HikariDataSource` | `INFO` | No match, root level |
+
+The level is resolved once, when the logger is created. A disabled call costs one integer comparison. Levels cannot be changed while the process runs, and there is no `OFF`.
+
+## Shutdown
+
+`stop()` drains every accepted line, closes the sink and marks the ring file as clean. There are three ways to get it called:
+
+| Way | When |
+|---|---|
+| `inkwell.shutdownHook=true` | A plain application |
+| `SpringApplication.getShutdownHandlers().add(...)` | Spring Boot, so that Inkwell stops after the application context has closed. See [Spring Boot](spring-boot.md). |
+| Call `stop()` yourself | You control the shutdown order |
+
+A line logged after `stop()` has returned is discarded. The call returns, it never blocks.
 
 !!! note "The two defaults for the ring differ"
     The builder defaults to `MAPPED`. The system-property path defaults to `heap`, because a mapped ring needs a file path and there is no sensible default for one.
@@ -93,7 +157,7 @@ Not supported: other date formats, logger name abbreviation (`%logger{36}`), a s
 Ring memory is `stripes x stripeBytes`, plus 16 KiB of headers at the defaults. On a 10-core machine that is 32 x 1 MiB = 32 MiB.
 
 - **Stripes.** Each thread always writes to one stripe, chosen from its thread id. More stripes means fewer threads share one. The drainer looks at every stripe on every pass, so more is not free.
-- **Stripe size.** This is the backlog one stripe holds before its callers must wait. With 100-byte lines, 1 MiB holds about 8,000 lines. A single line must fit in one stripe.
+- **Stripe size.** This is the backlog one stripe holds before its callers must wait. With 100-byte lines, 1 MiB holds about 8,000 lines. A line longer than half a stripe (512 KiB at the default) is cut to that length.
 - **Ordering window.** A larger window orders lines from different threads more strictly and delays every line by that much. A smaller one does the opposite. Lines from one thread are always in order, whatever the window.
 
 Measured: at 64 threads, 1 MiB stripes beat 4 MiB stripes (discard sink 8.96M against 2.84M lines/s). At 1 thread, 1, 2 and 4 MiB were inside the noise of each other. 64 stripes against 32 made no measurable difference. The detail is in the [lab notebook](benchmarks/lab-notebook.md).

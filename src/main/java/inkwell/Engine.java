@@ -2,6 +2,7 @@ package inkwell;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 final class Engine {
 
@@ -14,6 +15,8 @@ final class Engine {
 	private final Thread drainerThread;
 
 	private final long recovered;
+
+	private final AtomicBoolean stopped = new AtomicBoolean();
 
 	Engine(InkwellConfig config, InkwellMdcAdapter mdc) {
 		var clock = new Clock();
@@ -52,6 +55,9 @@ final class Engine {
 	}
 
 	void stop() {
+		if (!this.stopped.compareAndSet(false, true)) {
+			return;
+		}
 		this.drainer.requestStop();
 		try {
 			this.drainerThread.join();
@@ -59,7 +65,9 @@ final class Engine {
 			Thread.currentThread().interrupt();
 			throw new IllegalStateException("Interrupted while draining the ring", e);
 		}
-		this.ring.markCleanShutdown();
+		if (!this.drainer.failed()) {
+			this.ring.markCleanShutdown();
+		}
 		this.ring.close();
 	}
 

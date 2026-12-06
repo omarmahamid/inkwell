@@ -49,12 +49,23 @@ If a framework brings logback in, exclude it. For Spring Boot:
 </dependency>
 ```
 
-!!! note
-    Inkwell has not been tested inside Spring Boot. Spring Boot's own logging configuration (`logging.*` properties, `logback-spring.xml`) does not apply to Inkwell.
+The [Spring Boot page](spring-boot.md) has the complete setup and a measured comparison.
 
-## 3. Configure it before the first logger is created
+## 3. Configure it
 
-SLF4J creates the backend the first time any class asks for a logger. Call `Inkwell.configure` before that, at the top of `main`.
+The simplest way is a file named `inkwell.properties` in `src/main/resources`:
+
+```properties
+inkwell.ring=mapped
+inkwell.file=inkwell-ring.bin
+inkwell.sink=file:application.log
+inkwell.level=INFO
+inkwell.shutdownHook=true
+```
+
+That is all. The rest of this section is for configuring in code.
+
+SLF4J creates the backend the first time any class asks for a logger. `Inkwell.configure` must run before that, at the top of `main`.
 
 ```java
 import inkwell.Inkwell;
@@ -87,9 +98,9 @@ public final class Application {
 2026-12-06 09:15:02,118 [main] INFO  Application  - order 42 placed by alice
 ```
 
-A logger declared as a `static final` field is created when its class loads. If the class with `main` has one, configure Inkwell in a static initializer placed above it, or use system properties.
+A logger declared as a `static final` field is created when its class loads. If the class with `main` has one, use the properties file.
 
-## 4. Or configure it with no code
+## 4. Override settings for one run
 
 ```
 java -Dinkwell.ring=mapped \
@@ -102,7 +113,9 @@ With no configuration at all, Inkwell uses a heap ring and writes to standard ou
 
 ## 5. Stop it on shutdown
 
-The drainer is a daemon thread and Inkwell installs no shutdown hook. Lines still in the ring when the JVM exits are not written unless you stop Inkwell first.
+The drainer is a daemon thread. Lines still in the ring when the JVM exits are not written unless Inkwell is stopped first.
+
+Set `inkwell.shutdownHook=true`, or in code `.shutdownHook(true)`, and Inkwell stops itself when the JVM shuts down. To control the order yourself, leave it off and call `stop()`:
 
 ```java
 import inkwell.InkwellLoggerFactory;

@@ -19,6 +19,8 @@ final class Ring {
 
 	static final byte KIND_PAD = 2;
 
+	static final long NO_SPACE = -1L;
+
 	private static final VarHandle LONG = ValueLayout.JAVA_LONG.varHandle();
 
 	private static final VarHandle INT = ValueLayout.JAVA_INT.varHandle();
@@ -140,6 +142,9 @@ final class Ring {
 			var pad = offset + size > this.stripeBytes ? this.stripeBytes - offset : 0;
 			var clean = (long) LONG.getAcquire(this.segment, cleanAt);
 			if (tail + pad + size >= clean + this.stripeBytes) {
+				if (this.waiters[stripe].closed()) {
+					return NO_SPACE;
+				}
 				if (spins < SPINS_BEFORE_WAIT) {
 					spins++;
 					Thread.onSpinWait();
@@ -198,6 +203,12 @@ final class Ring {
 		}
 		LONG.setVolatile(this.segment, cleanAt(stripe), to);
 		this.waiters[stripe].wakeAll();
+	}
+
+	void shutWrites() {
+		for (var waiter : this.waiters) {
+			waiter.close();
+		}
 	}
 
 	void resetPositions() {

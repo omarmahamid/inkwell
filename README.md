@@ -14,7 +14,7 @@ logger.info("order {} placed by {}", 42L, "alice");
 | Typical time inside one call, 1 thread | **84 ns** | 833 ns | 833 ns |
 | Bytes allocated per call | **24** | 80 | 376 |
 
-> **Status: prototype.** Measured on one 10-core macOS laptop. Not run on Linux. It loses to Log4j2 on worst-case delay (p99.9) at 1 to 16 threads. It lacks rotation, per-logger levels and more. See [Limits](docs/limits.md).
+> **Status: prototype.** Measured on one 10-core macOS laptop. Not run on Linux. It loses to Log4j2 on worst-case delay (p99.9) at 1 to 16 threads. It lacks file rotation, JSON output and more. See [Limits](docs/limits.md).
 
 ## How it works
 
@@ -102,6 +102,20 @@ JDK 25, a 10-core Apple laptop with other applications running. Logback async is
 
 All tables, the method and every change that was tried are in the [benchmark docs](docs/benchmarks/index.md).
 
+### Inside a Spring Boot service
+
+The same small service built with Inkwell and with logback, under HTTP load from 32 connections. Requests per second, median of 3 rounds.
+
+![A Spring Boot service under HTTP load](docs/assets/service.svg)
+
+| Log lines per request | Inkwell | Logback async | Logback sync, the Spring Boot default |
+|---|---|---|---|
+| 0, the control | 58,505 | 72,256 | 58,422 |
+| 10 | **56,758** | 28,668 | 17,947 |
+| 50 | **49,906** | 6,363 | 4,044 |
+
+The control row shows the noise of this test, about 25%. All 27 runs wrote exactly the expected number of lines. Setup, p99 values and what this test does not show are in the [Spring Boot docs](docs/spring-boot.md).
+
 ## Quick start
 
 Requires Java 25. Inkwell must be the only SLF4J provider on the classpath.
@@ -120,7 +134,19 @@ mvn install
 </dependency>
 ```
 
-Configure it before the first logger is created:
+Configure it with a file, `src/main/resources/inkwell.properties`:
+
+```properties
+inkwell.ring=mapped
+inkwell.file=inkwell-ring.bin
+inkwell.sink=file:application.log
+inkwell.level=INFO
+inkwell.level.org.springframework=WARN
+inkwell.level.com.example.orders=DEBUG
+inkwell.shutdownHook=true
+```
+
+Or in code, before the first logger is created:
 
 ```java
 import inkwell.Inkwell;
@@ -156,7 +182,7 @@ public final class Application {
 2026-12-06 09:15:02,118 [main] INFO  Application user=alice - order 42 placed by alice
 ```
 
-Or with no code:
+Every key of the file also works as a `-D` flag:
 
 ```
 java -Dinkwell.ring=mapped -Dinkwell.file=inkwell-ring.bin -Dinkwell.sink=file:application.log -jar application.jar
@@ -170,8 +196,27 @@ java -Dinkwell.ring=mapped -Dinkwell.file=inkwell-ring.bin -Dinkwell.sink=file:a
 | `inkwell.stripes` | smallest power of two at or above 2 x cores | Number of stripes |
 | `inkwell.stripeBytes` | `1048576` | Bytes per stripe |
 | `inkwell.windowNanos` | `250000` | How long a line is held back so earlier lines from other threads can be written first |
+| `inkwell.level` | `INFO` | Root level |
+| `inkwell.level.<logger>` | none | Level for one logger and everything below it |
+| `inkwell.pattern` | `%d{ISO8601} [%thread] %-5level %logger %X - %msg%n` | Line layout |
+| `inkwell.shutdownHook` | `false` | `true` stops Inkwell when the JVM shuts down |
 
-Call `stop()` before the JVM exits. Inkwell installs no shutdown hook.
+Inkwell must be stopped before the JVM exits, by the shutdown hook or by calling `stop()`.
+
+### Spring Boot
+
+Exclude `spring-boot-starter-logging`, add Inkwell and `jul-to-slf4j`, add `inkwell.properties`, and put three lines in `main`:
+
+```java
+System.setProperty("org.springframework.boot.logging.LoggingSystem", "none");
+SLF4JBridgeHandler.removeHandlersForRootLogger();
+SLF4JBridgeHandler.install();
+var logging = (InkwellLoggerFactory) LoggerFactory.getILoggerFactory();
+SpringApplication.getShutdownHandlers().add(logging::stop);
+SpringApplication.run(Application.class, args);
+```
+
+A complete service is in [`examples/spring-boot`](examples/spring-boot), and every step is explained in the [Spring Boot docs](docs/spring-boot.md).
 
 ## Documentation
 
@@ -187,6 +232,7 @@ mkdocs serve
 | [Getting started](docs/getting-started.md) | Dependency, first configuration, shutdown |
 | [Configuration](docs/configuration.md) | Every setting, sinks, pattern words, sizing |
 | [Examples](docs/examples.md) | MDC, exceptions, a custom sink, moving from logback |
+| [Spring Boot](docs/spring-boot.md) | A complete service, its log output, and a load test against logback |
 | [The life of one log call](docs/how-it-works/index.md) | The whole path with a sequence diagram |
 | [The ring and its stripes](docs/how-it-works/ring.md) | Memory layout, the claim, back-pressure |
 | [Formatting on the calling thread](docs/how-it-works/formatting.md) | Why a call takes 84 ns |

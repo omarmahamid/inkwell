@@ -42,6 +42,8 @@ final class Drainer implements Runnable {
 
 	private volatile boolean running = true;
 
+	private volatile boolean failed;
+
 	Drainer(Ring ring, Clock clock, Sink sink, long windowNanos) {
 		this.ring = ring;
 		this.segment = ring.segment();
@@ -56,6 +58,10 @@ final class Drainer implements Runnable {
 
 	void requestStop() {
 		this.running = false;
+	}
+
+	boolean failed() {
+		return this.failed;
 	}
 
 	@Override
@@ -78,7 +84,10 @@ final class Drainer implements Runnable {
 			flush();
 			this.sink.close();
 		} catch (IOException e) {
-			throw new UncheckedIOException(e);
+			this.failed = true;
+			throw new UncheckedIOException("The sink failed, lines logged from now on are discarded", e);
+		} finally {
+			this.ring.shutWrites();
 		}
 	}
 
