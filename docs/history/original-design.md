@@ -1,5 +1,8 @@
 # Inkwell: a crash-safe asynchronous logging backend for SLF4J
 
+!!! warning "This is the first design, kept for history"
+    It was written before any measurement. It describes binary records that the drainer formats. The build now stores finished text that the caller formats, which measured 58% to 67% faster at 4 to 16 threads. For the current design read [The life of one log call](../how-it-works/index.md).
+
 Status: design, nothing built yet. "Inkwell" is a working name and has not been checked for collisions.
 
 Each claim in this document carries one of three labels:
