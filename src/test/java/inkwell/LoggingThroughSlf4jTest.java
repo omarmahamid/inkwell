@@ -20,7 +20,7 @@ class LoggingThroughSlf4jTest {
 	private static final Pattern ORDER_LINE = Pattern.compile(
 			"^" + DATE + " \\[(w\\d)] INFO  orders user=u\\d - order (\\d+) placed by w\\d$");
 
-	private final CapturingSink sink = RealLogger.SINK;
+	private final LogFile log = RealLogger.LOG;
 
 	@Test
 	void slf4jBindsToInkwell() {
@@ -47,7 +47,7 @@ class LoggingThroughSlf4jTest {
 			worker.join();
 		}
 
-		var lines = this.sink.awaitLinesWith(" orders ", THREADS * LINES_PER_THREAD);
+		var lines = this.log.awaitLinesWith(" orders ", THREADS * LINES_PER_THREAD);
 
 		var nextExpected = new HashMap<String, Long>();
 		for (var line : lines) {
@@ -66,7 +66,7 @@ class LoggingThroughSlf4jTest {
 		var worker = Thread.ofPlatform().name("shape-thread").start(() -> RealLogger.named("shape.Service").info("shape line"));
 		worker.join();
 
-		var lines = this.sink.awaitLinesWith("shape line", 1);
+		var lines = this.log.awaitLinesWith("shape line", 1);
 
 		assertThat(lines.getFirst()).matches("^" + DATE + " \\[shape-thread] INFO  shape\\.Service  - shape line$");
 	}
@@ -81,11 +81,11 @@ class LoggingThroughSlf4jTest {
 		logger.info("args3 {} {} {}", 1, 2, 3);
 		logger.info("args5 {} {} {} {} {}", 1, "two", 3L, null, 5.5);
 
-		assertThat(this.sink.awaitLinesWith("args0", 1).getFirst()).endsWith("- args0 none");
-		assertThat(this.sink.awaitLinesWith("args1", 1).getFirst()).endsWith("- args1 7");
-		assertThat(this.sink.awaitLinesWith("args2", 1).getFirst()).endsWith("- args2 7 and seven");
-		assertThat(this.sink.awaitLinesWith("args3", 1).getFirst()).endsWith("- args3 1 2 3");
-		assertThat(this.sink.awaitLinesWith("args5", 1).getFirst()).endsWith("- args5 1 two 3 null 5.5");
+		assertThat(this.log.awaitLinesWith("args0", 1).getFirst()).endsWith("- args0 none");
+		assertThat(this.log.awaitLinesWith("args1", 1).getFirst()).endsWith("- args1 7");
+		assertThat(this.log.awaitLinesWith("args2", 1).getFirst()).endsWith("- args2 7 and seven");
+		assertThat(this.log.awaitLinesWith("args3", 1).getFirst()).endsWith("- args3 1 2 3");
+		assertThat(this.log.awaitLinesWith("args5", 1).getFirst()).endsWith("- args5 1 two 3 null 5.5");
 	}
 
 	@Test
@@ -97,10 +97,10 @@ class LoggingThroughSlf4jTest {
 		logger.info("edge-unicode {} ✓", "héllo wörld");
 		logger.info("edge-unfilled {} and {}", "one");
 
-		assertThat(this.sink.awaitLinesWith("edge-min", 1).getFirst()).endsWith("- edge-min -9223372036854775808");
-		assertThat(this.sink.awaitLinesWith("edge-negative", 1).getFirst()).endsWith("- edge-negative -42");
-		assertThat(this.sink.awaitLinesWith("edge-unicode", 1).getFirst()).endsWith("- edge-unicode héllo wörld ✓");
-		assertThat(this.sink.awaitLinesWith("edge-unfilled", 1).getFirst()).endsWith("- edge-unfilled one and {}");
+		assertThat(this.log.awaitLinesWith("edge-min", 1).getFirst()).endsWith("- edge-min -9223372036854775808");
+		assertThat(this.log.awaitLinesWith("edge-negative", 1).getFirst()).endsWith("- edge-negative -42");
+		assertThat(this.log.awaitLinesWith("edge-unicode", 1).getFirst()).endsWith("- edge-unicode héllo wörld ✓");
+		assertThat(this.log.awaitLinesWith("edge-unfilled", 1).getFirst()).endsWith("- edge-unfilled one and {}");
 	}
 
 	@Test
@@ -117,9 +117,9 @@ class LoggingThroughSlf4jTest {
 		});
 		worker.join();
 
-		assertThat(this.sink.awaitLinesWith("mdc both", 1).getFirst()).endsWith(" context user=alice, request=r-1 - mdc both");
-		assertThat(this.sink.awaitLinesWith("mdc one", 1).getFirst()).endsWith(" context request=r-1 - mdc one");
-		assertThat(this.sink.awaitLinesWith("mdc none", 1).getFirst()).endsWith(" context  - mdc none");
+		assertThat(this.log.awaitLinesWith("mdc both", 1).getFirst()).endsWith(" context user=alice, request=r-1 - mdc both");
+		assertThat(this.log.awaitLinesWith("mdc one", 1).getFirst()).endsWith(" context request=r-1 - mdc one");
+		assertThat(this.log.awaitLinesWith("mdc none", 1).getFirst()).endsWith(" context  - mdc none");
 	}
 
 	@Test
@@ -128,14 +128,14 @@ class LoggingThroughSlf4jTest {
 
 		logger.error("failure for {}", "order-9", new IllegalStateException("boom"));
 		logger.info("failure sentinel");
-		this.sink.awaitLinesWith("failure sentinel", 1);
+		this.log.awaitLinesWith("failure sentinel", 1);
 
-		var text = this.sink.text();
+		var text = this.log.text();
 		var start = text.indexOf("- failure for order-9");
 		assertThat(start).isPositive();
 		assertThat(text.substring(start)).startsWith(
 				"- failure for order-9" + System.lineSeparator() + "java.lang.IllegalStateException: boom" + System.lineSeparator() + "\tat inkwell.LoggingThroughSlf4jTest.");
-		assertThat(this.sink.linesWith("failure for order-9").getFirst()).contains(" ERROR failures ");
+		assertThat(this.log.linesWith("failure for order-9").getFirst()).contains(" ERROR failures ");
 	}
 
 	@Test
@@ -148,8 +148,8 @@ class LoggingThroughSlf4jTest {
 		logger.warn("rootlevel warn");
 		logger.error("rootlevel error");
 
-		this.sink.awaitLinesWith("rootlevel error", 1);
-		assertThat(this.sink.linesWith("rootlevel "))
+		this.log.awaitLinesWith("rootlevel error", 1);
+		assertThat(this.log.linesWith("rootlevel "))
 				.extracting(line -> line.substring(line.indexOf("] ") + 2))
 				.containsExactly(
 						"INFO  rootlevel.Service  - rootlevel info",
@@ -169,8 +169,8 @@ class LoggingThroughSlf4jTest {
 		quiet.info("package info");
 		quiet.warn("package warn");
 
-		this.sink.awaitLinesWith("package warn", 1);
-		assertThat(this.sink.linesWith("package "))
+		this.log.awaitLinesWith("package warn", 1);
+		assertThat(this.log.linesWith("package "))
 				.extracting(line -> line.substring(line.indexOf("] ") + 2))
 				.containsExactly(
 						"DEBUG levels.debugged.Service  - package debug 1",
@@ -190,8 +190,8 @@ class LoggingThroughSlf4jTest {
 		});
 		worker.join();
 
-		assertThat(this.sink.awaitLinesWith("rename first", 1).getFirst()).contains(" [before-rename] ");
-		assertThat(this.sink.awaitLinesWith("rename second", 1).getFirst()).contains(" [after-rename] ");
+		assertThat(this.log.awaitLinesWith("rename first", 1).getFirst()).contains(" [before-rename] ");
+		assertThat(this.log.awaitLinesWith("rename second", 1).getFirst()).contains(" [after-rename] ");
 	}
 
 	@Test
@@ -200,20 +200,20 @@ class LoggingThroughSlf4jTest {
 
 		RealLogger.named("long").info("long-line {}", body);
 
-		assertThat(this.sink.awaitLinesWith("long-line", 1).getFirst()).endsWith("- long-line " + body);
+		assertThat(this.log.awaitLinesWith("long-line", 1).getFirst()).endsWith("- long-line " + body);
 	}
 
 	@Test
 	void markersAndTheFluentApiWriteOrdinaryLines() {
 		var logger = RealLogger.named("apis");
 
-		logger.info("marker line {}", 1);
+		logger.info("test 1 {}", 1);
 
 		logger.info(MarkerFactory.getMarker("AUDIT"), "marker line {}", 1);
 		logger.atWarn().setMessage("fluent line {}").addArgument(2).log();
 
-		assertThat(this.sink.awaitLinesWith("marker line", 1).getFirst()).endsWith("INFO  apis  - marker line 1");
-		assertThat(this.sink.awaitLinesWith("fluent line", 1).getFirst()).endsWith("WARN  apis  - fluent line 2");
+		assertThat(this.log.awaitLinesWith("marker line", 1).getFirst()).endsWith("INFO  apis  - marker line 1");
+		assertThat(this.log.awaitLinesWith("fluent line", 1).getFirst()).endsWith("WARN  apis  - fluent line 2");
 	}
 
 }

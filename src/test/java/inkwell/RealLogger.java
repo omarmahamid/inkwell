@@ -9,15 +9,16 @@ import org.slf4j.event.Level;
 
 final class RealLogger {
 
-	static final CapturingSink SINK = new CapturingSink();
+	static final LogFile LOG;
 
 	static {
 		try {
 			var directory = Files.createTempDirectory("inkwell-test");
+			LOG = new LogFile(directory.resolve("application.log"));
 			Inkwell.configure(InkwellConfig.builder()
 					.ring(RingKind.MAPPED)
 					.ringFile(directory.resolve("ring.bin"))
-					.sink(SINK)
+					.sink(Sinks.file(LOG.path()))
 					.level(Level.INFO)
 					.level("levels.debugged", Level.DEBUG)
 					.level("levels.quiet", Level.WARN)
