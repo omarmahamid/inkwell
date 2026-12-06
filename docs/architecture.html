@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkwell, a crash-safe log queue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+:root{--ground:#f4f4f3;--paper:#ffffff;--paper2:#f6f6f5;--ink:#161616;--ink-soft:#707070;--rule:#d4d4d4}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ground:#121212;--paper:#1a1a1a;--paper2:#151515;--ink:#ececec;--ink-soft:#9e9e9e;--rule:#3a3a3a}}
+:root[data-theme="dark"]{--ground:#121212;--paper:#1a1a1a;--paper2:#151515;--ink:#ececec;--ink-soft:#9e9e9e;--rule:#3a3a3a}
+html,body{background:var(--ground);color:var(--ink)}
+body{margin:0;font-family:"IBM Plex Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5}
+.wrap{max-width:1400px;margin:0 auto;padding-block:40px 56px;padding-inline:24px}
+header{margin-bottom:28px}
+.eyebrow{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--ink-soft);margin:0 0 10px}
+h1{font-size:30px;font-weight:600;letter-spacing:-.015em;line-height:1.15;margin:0;text-wrap:balance}
+.m{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+.dek{max-width:64ch;margin:10px 0 0;color:var(--ink-soft);font-size:16px}
+figure{margin:0}
+.fhead{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin:0 0 12px}
+.fhead .n{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12px;color:var(--ink-soft)}
+.fhead h2{font-size:18px;font-weight:600;margin:0;letter-spacing:-.01em}
+.controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-left:auto}
+.controls .lab{font-size:10px;font-weight:600;letter-spacing:.16em;color:var(--ink-soft);margin-right:2px}
+.controls button{font:inherit;font-size:13px;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:16px;padding:4px 14px;cursor:pointer}
+.controls button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.controls button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.controls .gap{width:12px}
+.frame{overflow-x:auto;background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:20px}
+svg{display:block;width:100%;min-width:900px;height:auto}
+figcaption{max-width:76ch;margin:18px 0 0;font-size:14px;color:var(--ink-soft)}
+figcaption b{color:var(--ink);font-weight:600}
+figcaption .m{font-size:13px}
+svg text{fill:var(--ink);font-family:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif}
+svg .m{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+.t16b{font-size:16px;font-weight:600} .t14b{font-size:14px;font-weight:600} .t12b{font-size:12px;font-weight:600}
+.t12{font-size:12px} .t11{font-size:11px}
+.t22{font-size:22px;font-weight:600}
+.soft{fill:var(--ink-soft)}
+.hd{font-size:10px;font-weight:600;letter-spacing:.16em}
+.bx{fill:var(--paper);stroke:var(--ink);stroke-width:1.2}
+.bx2{fill:var(--paper2);stroke:var(--ink);stroke-width:1}
+.chiph{fill:url(#hp);stroke:var(--ink);stroke-width:1.6}
+.pf{fill:var(--paper)} .pl{stroke:var(--ink);stroke-width:1.1;opacity:.5}
+.ln{fill:none;stroke:var(--ink);stroke-width:1.4}
+.mk{fill:var(--ink)}
+.slot{fill:var(--paper);stroke:var(--ink);stroke-width:1}
+.thr{fill:var(--paper2);stroke:var(--ink);stroke-width:1}
+.thr.wait{fill:var(--paper);stroke-dasharray:5 4}
+.bar{fill:var(--ink);opacity:.22}
+.dot{fill:var(--ink)}
+.rule{stroke:var(--rule);stroke-width:1}
+.bound{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-dasharray:10 7}
+.pill{fill:var(--paper);stroke:var(--ink);stroke-width:1}
+.thr.dead{fill:var(--paper);stroke-dasharray:2 4;opacity:.45}
+.gone{opacity:.25}
+.controls button.danger{border-width:2px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <p class="eyebrow">inkwell · SLF4J backend · design, 2026-12-05 · nothing built yet</p>
+  <h1>A log queue kept in a memory-mapped file survives the crash that empties a heap queue</h1>
+  <p class="dek">Asynchronous logging is fast because lines wait in a queue, and unsafe because that queue lives inside the process. Inkwell keeps the queue in a file the kernel owns, so a line that was accepted is still there after <span class="m">kill -9</span>.</p>
+</header>
+
+<figure>
+  <div class="fhead">
+    <span class="n">1 / 1</span><h2>Architecture</h2>
+    <div class="controls" role="group" aria-label="Simulation controls">
+      <button type="button" id="kill" class="danger">kill -9</button>
+      <span class="gap"></span>
+      <button type="button" id="play" aria-pressed="false">Pause</button>
+    </div>
+  </div>
+  <div class="frame"><svg id="stage" viewBox="0 0 1400 660" role="img" aria-label="Two panels. Today, application threads put log lines into a queue on the Java heap inside the process, a writer thread sends them to stdout, and killing the process destroys the lines still in the queue. In the target, threads claim, write and commit records in a memory-mapped file outside the process boundary, a drainer thread merges, formats and writes them in batches, and after a kill the records are still in the file and are emitted at the next start.">
+<defs>
+<marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker>
+<pattern id="hp" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" class="pf"/><line x1="0" y1="0" x2="0" y2="7" class="pl"/></pattern>
+</defs>
+
+<text x="60" y="52" class="hd">TODAY</text>
+<text x="60" y="72" class="t12 soft">asynchronous appender · the queue is on the Java heap</text>
+<rect x="60" y="95" width="600" height="450" rx="6" class="bx"/>
+
+<rect x="80" y="130" width="450" height="250" rx="6" class="bound"/>
+<rect x="96" y="120" width="150" height="20" rx="10" class="pill"/>
+<text x="171" y="134" class="hd" text-anchor="middle" id="tState">PROCESS · RUNNING</text>
+<text x="330" y="215" class="t12b" text-anchor="middle">heap queue</text>
+<text x="330" y="290" class="t11 soft" text-anchor="middle">dies with the process</text>
+<rect x="440" y="215" width="76" height="70" rx="8" class="bx2"/>
+<text x="478" y="246" class="t12b" text-anchor="middle">writer</text>
+<text x="478" y="262" class="t11 soft" text-anchor="middle">thread</text>
+<path d="M518,250 H556" class="ln" marker-end="url(#af)"/>
+<rect x="560" y="215" width="84" height="70" rx="8" class="bx2"/>
+<text x="602" y="254" class="t12b m" text-anchor="middle">stdout</text>
+
+<line x1="80" y1="470" x2="640" y2="470" class="rule"/>
+<text x="80" y="502" class="t22" id="tOut">0</text>
+<text x="80" y="521" class="t11 soft">lines written</text>
+<text x="330" y="502" class="t22" id="tLost">0</text>
+<text x="330" y="521" class="t11 soft">accepted lines lost</text>
+
+<path d="M660,250 H736" class="ln" marker-end="url(#af)"/>
+<text x="698" y="238" class="t11 soft" text-anchor="middle">move the queue</text>
+
+<text x="740" y="52" class="hd">TARGET</text>
+<text x="740" y="72" class="t12 soft">inkwell · the queue is a file the kernel owns</text>
+<rect x="740" y="95" width="620" height="450" rx="6" class="bx"/>
+
+<rect x="760" y="130" width="470" height="170" rx="6" class="bound"/>
+<rect x="776" y="120" width="150" height="20" rx="10" class="pill"/>
+<text x="851" y="134" class="hd" text-anchor="middle" id="iState">PROCESS · RUNNING</text>
+<text x="970" y="172" class="t11 soft">claim · write · commit</text>
+<text x="970" y="188" class="t11 soft">no lock, no system call</text>
+<rect x="1100" y="185" width="116" height="70" rx="8" class="bx2"/>
+<text x="1158" y="212" class="t12b" text-anchor="middle">drainer</text>
+<text x="1158" y="228" class="t11 soft" text-anchor="middle">merge · format</text>
+<text x="1158" y="243" class="t11 soft" text-anchor="middle">one write a batch</text>
+<path d="M1218,220 H1256" class="ln" marker-end="url(#af)"/>
+<rect x="1260" y="185" width="84" height="70" rx="8" class="bx2"/>
+<text x="1302" y="224" class="t12b m" text-anchor="middle">stdout</text>
+
+<rect x="900" y="340" width="240" height="100" rx="8" class="chiph"/>
+<rect x="916" y="352" width="208" height="20" rx="4" class="bx"/>
+<text x="1020" y="366" class="t12b" text-anchor="middle">memory-mapped file</text>
+<text x="1020" y="455" class="t11 soft" text-anchor="middle">outside the process · survives it</text>
+<path d="M1150,390 C1180,390 1158,300 1158,260" class="ln" marker-end="url(#af)"/>
+
+<line x1="760" y1="470" x2="1340" y2="470" class="rule"/>
+<text x="760" y="502" class="t22" id="iOut">0</text>
+<text x="760" y="521" class="t11 soft">lines written</text>
+<text x="960" y="502" class="t22" id="iLost">0</text>
+<text x="960" y="521" class="t11 soft">accepted lines lost</text>
+<text x="1160" y="502" class="t22" id="iRec">0</text>
+<text x="1160" y="521" class="t11 soft">recovered after a kill</text>
+
+<g id="dyn"></g>
+
+<circle cx="66" cy="605" r="5" class="dot"/>
+<text x="80" y="609" class="t11 soft">one accepted log line</text>
+<path d="M230,605 H290" class="bound"/>
+<text x="300" y="609" class="t11 soft">process boundary</text>
+<rect x="430" y="596" width="34" height="18" rx="4" class="chiph"/>
+<text x="472" y="609" class="t11 soft">the queue that outlives the process</text>
+<rect x="700" y="596" width="34" height="18" rx="4" class="thr wait"/>
+<text x="742" y="609" class="t11 soft">thread waiting, queue full</text>
+  </svg></div>
+  <figcaption><b>Press kill -9: the heap queue loses every line in it, the mapped queue loses none and replays them at the next start.</b> A log call claims space in the file with one compare-and-set on the record's length field, writes a binary record, and commits it; one drainer thread merges by timestamp, formats and writes in batches. Checked on JDK 25: compare-and-set works on mapped memory (eight threads, 160,000 claims, none half-claimed), and 1,000 values written without a sync were all readable after the writer was halted hard (on macOS). Checked in the Kubernetes documentation: an <span class="m">emptyDir</span> volume survives container restarts. Not built or measured yet: the library itself. The animation is a model of the design.</figcaption>
+</figure>
+</div>
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var dyn = document.getElementById('dyn');
+  var THREADS = 4;
+  var CAPACITY = 10;
+  var SLOT = 20;
+  var WORK = 1000;
+  var WRITE = 280;
+  var DOWN = 1600;
+  var playing = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function make(tag, attrs) {
+    var node = document.createElementNS(NS, tag);
+    for (var key in attrs) {
+      node.setAttribute(key, attrs[key]);
+    }
+    dyn.appendChild(node);
+    return node;
+  }
+
+  function seeded(seed) {
+    var state = seed;
+    return function () {
+      state = (state * 1664525 + 1013904223) % 4294967296;
+      return state / 4294967296;
+    };
+  }
+
+  function side(kind, threadX, queueX, queueY, writerX, writerY, outX, ids) {
+    var model = { kind: kind, queueX: queueX, queueY: queueY, writerX: writerX, writerY: writerY, outX: outX, ids: ids,
+      threads: [], dots: [], waiting: [], queue: [], writing: null, out: 0, lost: 0, recovered: 0, down: 0 };
+    for (var s = 0; s < CAPACITY; s++) {
+      make('rect', { x: queueX + s * SLOT, y: queueY - 15, width: SLOT, height: 30, 'class': 'slot' });
+    }
+    for (var i = 0; i < THREADS; i++) {
+      var y = 160 + i * 34;
+      var rect = make('rect', { x: threadX, y: y, width: 110, height: 26, rx: 5, 'class': 'thr' });
+      var label = make('text', { x: threadX + 10, y: y + 17, 'class': 't11 m' });
+      model.threads.push({ rect: rect, label: label, x: threadX + 110, y: y + 13, random: seeded(29 + i * 97), state: 'work', left: WORK * (0.2 + i * 0.2) });
+    }
+    return model;
+  }
+
+  var today = side('heap', 96, 230, 250, 478, 250, 602, { state: 'tState', out: 'tOut', lost: 'tLost' });
+  var target = side('mapped', 776, 920, 400, 1158, 220, 1302, { state: 'iState', out: 'iOut', lost: 'iLost', rec: 'iRec' });
+
+  function show(thread, text, cls) {
+    thread.label.textContent = text;
+    thread.rect.setAttribute('class', cls);
+  }
+
+  function work(thread) {
+    thread.state = 'work';
+    thread.left = WORK * (0.7 + thread.random() * 0.6);
+    show(thread, 'working', 'thr');
+  }
+
+  function step(model, dt) {
+    if (model.down > 0) {
+      model.down -= dt;
+      if (model.down <= 0) {
+        model.down = 0;
+        model.threads.forEach(work);
+      }
+    } else {
+      model.threads.forEach(function (thread) {
+        if (thread.state !== 'work') {
+          return;
+        }
+        thread.left -= dt;
+        if (thread.left <= 0) {
+          thread.state = 'wait';
+          show(thread, 'logging', 'thr wait');
+          var node = make('circle', { r: 5, 'class': 'dot', cx: thread.x, cy: thread.y });
+          var dot = { node: node, x: thread.x, y: thread.y, tx: model.queueX - 12, ty: model.queueY, owner: thread, timer: 0, kept: false };
+          model.dots.push(dot);
+          model.waiting.push(dot);
+        }
+      });
+      while (model.waiting.length && model.queue.length < CAPACITY) {
+        var accepted = model.waiting.shift();
+        model.queue.push(accepted);
+        work(accepted.owner);
+      }
+      if (!model.writing && model.queue.length) {
+        model.writing = model.queue.shift();
+        model.writing.timer = WRITE;
+        model.writing.tx = model.outX;
+        model.writing.ty = model.writerY;
+      }
+    }
+
+    model.waiting.forEach(function (dot, index) {
+      dot.tx = model.queueX - 12 - index * 12;
+      dot.ty = model.queueY;
+    });
+    model.queue.forEach(function (dot, index) {
+      dot.tx = model.queueX + (CAPACITY - 1 - index) * SLOT + SLOT / 2;
+      dot.ty = model.queueY;
+    });
+
+    model.dots = model.dots.filter(function (dot) {
+      if (dot === model.writing && model.down === 0) {
+        dot.timer -= dt;
+        if (dot.timer <= 0) {
+          model.writing = null;
+          model.out++;
+          if (dot.kept) {
+            model.recovered++;
+          }
+          dot.node.remove();
+          return false;
+        }
+      }
+      var ease = Math.min(1, dt / 90);
+      dot.x += (dot.tx - dot.x) * ease;
+      dot.y += (dot.ty - dot.y) * ease;
+      dot.node.setAttribute('cx', dot.x.toFixed(1));
+      dot.node.setAttribute('cy', dot.y.toFixed(1));
+      return true;
+    });
+  }
+
+  function kill(model) {
+    if (model.down > 0) {
+      return;
+    }
+    model.down = DOWN;
+    model.threads.forEach(function (thread) {
+      thread.state = 'dead';
+      show(thread, 'killed', 'thr dead');
+    });
+    model.waiting.forEach(function (dot) { dot.node.remove(); });
+    var inFlight = model.waiting;
+    model.waiting = [];
+    var held = model.queue.slice();
+    if (model.writing) {
+      held.unshift(model.writing);
+    }
+    if (model.kind === 'heap') {
+      model.lost += held.length;
+      held.forEach(function (dot) { dot.node.remove(); });
+      model.queue = [];
+      model.writing = null;
+      model.dots = [];
+    } else {
+      held.forEach(function (dot) { dot.kept = true; });
+      model.queue = held;
+      model.writing = null;
+      model.dots = held.slice();
+    }
+    return inFlight.length;
+  }
+
+  function text(id, value) {
+    document.getElementById(id).textContent = value;
+  }
+
+  function paint(model) {
+    var state = model.down > 0 ? 'PROCESS · KILLED' : (model.queue.some(function (dot) { return dot.kept; }) ? 'PROCESS · RECOVERING' : 'PROCESS · RUNNING');
+    text(model.ids.state, state);
+    text(model.ids.out, model.out);
+    text(model.ids.lost, model.lost);
+    if (model.ids.rec) {
+      text(model.ids.rec, model.recovered);
+    }
+  }
+
+  var last = null;
+  function frame(now) {
+    if (last !== null && playing) {
+      var dt = Math.min(50, now - last);
+      step(today, dt);
+      step(target, dt);
+      paint(today);
+      paint(target);
+    }
+    last = now;
+    requestAnimationFrame(frame);
+  }
+
+  var play = document.getElementById('play');
+  function showPlay() {
+    play.textContent = playing ? 'Pause' : 'Play';
+    play.setAttribute('aria-pressed', String(!playing));
+  }
+
+  document.getElementById('kill').addEventListener('click', function () {
+    kill(today);
+    kill(target);
+    paint(today);
+    paint(target);
+  });
+  play.addEventListener('click', function () { playing = !playing; showPlay(); });
+
+  today.threads.forEach(function (thread) { show(thread, 'working', 'thr'); });
+  target.threads.forEach(function (thread) { show(thread, 'working', 'thr'); });
+  showPlay();
+  paint(today);
+  paint(target);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

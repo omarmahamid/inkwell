@@ -1,0 +1,21 @@
+iteration 1 PASS killed_after_ms=1036 exit=137 returned_calls=13778573 first_run_lines=13773921 RECOVERED 4652
+iteration 2 PASS killed_after_ms=1207 exit=137 returned_calls=16375809 first_run_lines=16357182 RECOVERED 29326
+iteration 3 PASS killed_after_ms=1367 exit=137 returned_calls=21116413 first_run_lines=21111742 RECOVERED 4671
+iteration 4 PASS killed_after_ms=818 exit=137 returned_calls=9456167 first_run_lines=9321729 RECOVERED 155893
+iteration 5 PASS killed_after_ms=670 exit=137 returned_calls=5871520 first_run_lines=5861399 RECOVERED 17107
+iteration 6 PASS killed_after_ms=1006 exit=137 returned_calls=7663953 first_run_lines=7518146 RECOVERED 199627
+iteration 7 PASS killed_after_ms=221 exit=137 returned_calls=1168900 first_run_lines=1164314 RECOVERED 4586
+iteration 8 PASS killed_after_ms=449 exit=137 returned_calls=5460288 first_run_lines=5427514 RECOVERED 54394
+iteration 9 PASS killed_after_ms=557 exit=137 returned_calls=4933994 first_run_lines=4704625 RECOVERED 229369
+iteration 10 PASS killed_after_ms=551 exit=137 returned_calls=7120216 first_run_lines=6992604 RECOVERED 193148
+iteration 11 PASS killed_after_ms=689 exit=137 returned_calls=6700820 first_run_lines=6606691 RECOVERED 140462
+iteration 12 PASS killed_after_ms=895 exit=137 returned_calls=10771040 first_run_lines=10730066 RECOVERED 56300
+iteration 13 PASS killed_after_ms=203 exit=137 returned_calls=388361 first_run_lines=349737 RECOVERED 38626
+iteration 14 PASS killed_after_ms=437 exit=137 returned_calls=3210947 first_run_lines=3210168 RECOVERED 807
+iteration 15 PASS killed_after_ms=1409 exit=137 returned_calls=20377436 first_run_lines=20250422 RECOVERED 147099
+iteration 16 PASS killed_after_ms=1011 exit=137 returned_calls=15381681 first_run_lines=15337904 RECOVERED 65175
+iteration 17 PASS killed_after_ms=443 exit=137 returned_calls=4194073 first_run_lines=4189609 RECOVERED 5147
+iteration 18 PASS killed_after_ms=1136 exit=137 returned_calls=13760735 first_run_lines=13756220 RECOVERED 4515
+iteration 19 PASS killed_after_ms=1013 exit=137 returned_calls=11762383 first_run_lines=11593348 RECOVERED 211831
+iteration 20 PASS killed_after_ms=1047 exit=137 returned_calls=13026051 first_run_lines=13021000 RECOVERED 5051
+KILLTEST iterations=20 failures=0

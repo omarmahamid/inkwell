@@ -1,0 +1,49 @@
+package inkwell;
+
+import org.slf4j.IMarkerFactory;
+import org.slf4j.helpers.BasicMarkerFactory;
+import org.slf4j.spi.MDCAdapter;
+import org.slf4j.spi.SLF4JServiceProvider;
+
+public final class InkwellServiceProvider implements SLF4JServiceProvider {
+
+	private final IMarkerFactory markerFactory = new BasicMarkerFactory();
+
+	private final InkwellMdcAdapter mdcAdapter = new InkwellMdcAdapter();
+
+	private final Engine engine;
+
+	private final InkwellLoggerFactory loggerFactory;
+
+	public InkwellServiceProvider() {
+		var config = Inkwell.config();
+		this.engine = new Engine(config, this.mdcAdapter);
+		this.loggerFactory = new InkwellLoggerFactory(this.engine, config.level());
+	}
+
+	@Override
+	public InkwellLoggerFactory getLoggerFactory() {
+		return this.loggerFactory;
+	}
+
+	@Override
+	public IMarkerFactory getMarkerFactory() {
+		return this.markerFactory;
+	}
+
+	@Override
+	public MDCAdapter getMDCAdapter() {
+		return this.mdcAdapter;
+	}
+
+	@Override
+	public String getRequestedApiVersion() {
+		return "2.0.99";
+	}
+
+	@Override
+	public void initialize() {
+		this.engine.start();
+	}
+
+}

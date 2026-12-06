@@ -1,0 +1,8 @@
+target/
+bench/out/
+bench/work/
+bench/lib/
+.idea/
+*.iml
+.DS_Store
+*.jfr
