@@ -65,7 +65,7 @@ mvn install
 <dependency>
     <groupId>io.github.omarmahamid</groupId>
     <artifactId>inkwell</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 

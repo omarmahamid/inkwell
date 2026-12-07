@@ -15,7 +15,7 @@
 
     <properties>
         <java.version>25</java.version>
-        <inkwell.version>0.1.0-SNAPSHOT</inkwell.version>
+        <inkwell.version>0.1.0</inkwell.version>
     </properties>
 
     <dependencies>

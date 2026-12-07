@@ -6,11 +6,12 @@
 
     <groupId>io.github.omarmahamid</groupId>
     <artifactId>inkwell</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <packaging>jar</packaging>
 
     <name>Inkwell</name>
     <description>An SLF4J 2 logging backend with a lock-free, crash-safe queue between the application and the output</description>
+    <url>https://github.com/omarmahamid/inkwell</url>
     <inceptionYear>2026</inceptionYear>
 
     <licenses>
@@ -20,6 +21,20 @@
             <distribution>repo</distribution>
         </license>
     </licenses>
+
+    <developers>
+        <developer>
+            <id>omarmahamid</id>
+            <name>Omar Mahamid</name>
+            <url>https://github.com/omarmahamid</url>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:https://github.com/omarmahamid/inkwell.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/omarmahamid/inkwell.git</developerConnection>
+        <url>https://github.com/omarmahamid/inkwell</url>
+    </scm>
 
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
@@ -135,6 +150,55 @@
     </build>
 
     <profiles>
+        <profile>
+            <id>release</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <version>3.12.0</version>
+                        <configuration>
+                            <doclint>none</doclint>
+                            <quiet>true</quiet>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.2.8</version>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.12.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>true</autoPublish>
+                            <waitUntil>published</waitUntil>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <profile>
             <id>bench-libs</id>
             <dependencies>

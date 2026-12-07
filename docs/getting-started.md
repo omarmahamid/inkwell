@@ -24,14 +24,14 @@ mvn install
     <dependency>
         <groupId>io.github.omarmahamid</groupId>
         <artifactId>inkwell</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>0.1.0</version>
     </dependency>
     ```
 
 === "Gradle"
 
     ```kotlin
-    implementation("io.github.omarmahamid:inkwell:0.1.0-SNAPSHOT")
+    implementation("io.github.omarmahamid:inkwell:0.1.0")
     ```
 
 If a framework brings logback in, exclude it. For Spring Boot:
