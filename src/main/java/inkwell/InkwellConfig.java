@@ -1,6 +1,7 @@
 package inkwell;
 
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -52,7 +53,7 @@ public final class InkwellConfig {
 		this.level = builder.level;
 		this.pattern = builder.pattern;
 		this.orderingWindowNanos = builder.orderingWindowNanos;
-		this.loggerLevels = Map.copyOf(builder.loggerLevels);
+		this.loggerLevels = Collections.unmodifiableMap(new HashMap<>(builder.loggerLevels));
 		this.shutdownHook = builder.shutdownHook;
 	}
 
@@ -86,11 +87,11 @@ public final class InkwellConfig {
 		}
 		var level = properties.getProperty("inkwell.level");
 		if (level != null) {
-			builder.level(levelOf(level));
+			builder.level = levelOf(level);
 		}
 		for (var name : properties.stringPropertyNames()) {
 			if (name.startsWith(LOGGER_LEVEL_PREFIX)) {
-				builder.level(name.substring(LOGGER_LEVEL_PREFIX.length()), levelOf(properties.getProperty(name)));
+				builder.loggerLevels.put(name.substring(LOGGER_LEVEL_PREFIX.length()), levelOf(properties.getProperty(name)));
 			}
 		}
 		builder.shutdownHook(Boolean.parseBoolean(properties.getProperty("inkwell.shutdownHook", "false").trim()));
@@ -112,11 +113,15 @@ public final class InkwellConfig {
 	}
 
 	private static Level levelOf(String name) {
-		try {
-			return Level.valueOf(name.trim().toUpperCase(Locale.ROOT));
-		} catch (IllegalArgumentException e) {
-			throw new IllegalArgumentException("The level must be one of TRACE, DEBUG, INFO, WARN, ERROR, got " + name, e);
-		}
+		return switch (name.trim().toUpperCase(Locale.ROOT)) {
+			case "ALL", "TRACE" -> Level.TRACE;
+			case "DEBUG" -> Level.DEBUG;
+			case "INFO" -> Level.INFO;
+			case "WARN" -> Level.WARN;
+			case "ERROR" -> Level.ERROR;
+			case "OFF" -> null;
+			default -> throw new IllegalArgumentException("The level must be one of ALL, TRACE, DEBUG, INFO, WARN, ERROR, OFF, got " + name);
+		};
 	}
 
 	RingKind ring() {
@@ -217,6 +222,16 @@ public final class InkwellConfig {
 				throw new IllegalArgumentException("The level can not be null");
 			}
 			this.level = level;
+			return this;
+		}
+
+		public Builder off() {
+			this.level = null;
+			return this;
+		}
+
+		public Builder off(String logger) {
+			this.loggerLevels.put(logger, null);
 			return this;
 		}
 

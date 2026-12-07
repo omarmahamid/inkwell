@@ -6,7 +6,7 @@
 
 **Up to 3.4x the throughput of Log4j2 async. Up to 4.3x Logback async. 84 nanoseconds per call. No allocation of its own on the fast path.**
 
-A drop-in SLF4J 2 backend. Your code does not change.
+A drop-in SLF4J 2 backend for code that logs through SLF4J. Code that calls Logback's or Log4j2's own classes needs changes.
 
 [![Java 25](https://img.shields.io/badge/Java-25-blue)](https://openjdk.org/projects/jdk/25/)
 [![SLF4J 2](https://img.shields.io/badge/SLF4J-2.x-brightgreen)](https://www.slf4j.org/)

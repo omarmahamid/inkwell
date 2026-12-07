@@ -34,6 +34,20 @@ class InkwellConfigTest {
 	}
 
 	@Test
+	void offSilencesAndAllMeansTrace() {
+		var properties = new Properties();
+		properties.setProperty("inkwell.sink", "discard");
+		properties.setProperty("inkwell.level", "OFF");
+		properties.setProperty("inkwell.level.example.orders", "all");
+		properties.setProperty("inkwell.level.example.noisy", "off");
+
+		var config = InkwellConfig.fromProperties(properties);
+
+		assertThat(config.level()).isNull();
+		assertThat(config.loggerLevels()).containsEntry("example.orders", Level.TRACE).containsEntry("example.noisy", null);
+	}
+
+	@Test
 	void anUnknownLevelNameIsRejectedWithTheAllowedNames() {
 		var properties = new Properties();
 		properties.setProperty("inkwell.sink", "discard");
@@ -41,7 +55,7 @@ class InkwellConfigTest {
 
 		assertThatThrownBy(() -> InkwellConfig.fromProperties(properties))
 				.isInstanceOf(IllegalArgumentException.class)
-				.hasMessage("The level must be one of TRACE, DEBUG, INFO, WARN, ERROR, got verbose");
+				.hasMessage("The level must be one of ALL, TRACE, DEBUG, INFO, WARN, ERROR, OFF, got verbose");
 	}
 
 }

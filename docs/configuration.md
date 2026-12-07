@@ -95,7 +95,9 @@ inkwell.level.org.springframework.web=DEBUG
 | `org.springframework.boot.SpringApplication` | `WARN` | `org.springframework` matches |
 | `com.zaxxer.hikari.HikariDataSource` | `INFO` | No match, root level |
 
-The level is resolved once, when the logger is created. A disabled call costs one integer comparison. Levels cannot be changed while the process runs, and there is no `OFF`.
+The level names are `ALL` (the same as `TRACE`), `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR` and `OFF`. `OFF` silences the root or one logger name and everything under it. In code, use `off()` and `off(String)` on the builder.
+
+The level is resolved once, when the logger is created. A disabled call costs one integer comparison. Levels cannot be changed while the process runs.
 
 ## Shutdown
 
@@ -141,17 +143,21 @@ public interface Sink {
 | Word | Short form | Output |
 |---|---|---|
 | `%d{ISO8601}` | `%d` | `2026-12-06 09:15:02,118`, in the JVM's default time zone |
+| `%d{yyyy-MM-dd HH:mm:ss.SSSXXX}` | | `2026-12-06 09:15:02.118+02:00` |
+| `%d{yyyy-MM-dd HH:mm:ss.SSSZ}` | | `2026-12-06 09:15:02.118+0200` |
 | `%thread` | `%t` | Thread name |
 | `%level` | `%p` | `INFO` |
 | `%-5level` | `%-5p` | Level padded to 5 characters: `INFO ` |
 | `%logger` | `%c` | Full logger name |
+| `%logger{0}` | `%c{0}` | The last part of the logger name: `OrderService` |
 | `%X` | | All MDC entries as `key=value, key=value` |
 | `%msg` | `%m`, `%message` | The message with its arguments filled in |
+| `%msgc` | | The message without control characters. Tabs and line feeds stay, and a carriage return stays only before a line feed |
 | `%n` | | Line feed |
 
 Any other text is copied as written. Any other `%` word makes Inkwell throw `IllegalArgumentException` at startup with the word and the pattern in the message.
 
-Not supported: other date formats, logger name abbreviation (`%logger{36}`), a single MDC key (`%X{user}`), caller data, colours.
+Not supported: other date formats, logger name abbreviation to a length (`%logger{36}`), a single MDC key (`%X{user}`), caller data, colours.
 
 ## Sizing the ring
 

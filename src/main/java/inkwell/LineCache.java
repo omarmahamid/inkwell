@@ -12,6 +12,8 @@ final class LineCache {
 
 	private int[] ends = new int[0];
 
+	private int[] dateAt = new int[0];
+
 	boolean holds(PatternLayout layout, byte[] logger, int level) {
 		return this.layout == layout && this.logger == logger && this.level == level;
 	}
@@ -30,6 +32,13 @@ final class LineCache {
 		return this.ends;
 	}
 
+	int[] dateAt(int count) {
+		if (this.dateAt.length != count) {
+			this.dateAt = new int[count];
+		}
+		return this.dateAt;
+	}
+
 	void hold(PatternLayout layout, byte[] logger, int level) {
 		this.layout = layout;
 		this.logger = logger;
@@ -42,6 +51,10 @@ final class LineCache {
 
 	int[] ends() {
 		return this.ends;
+	}
+
+	int[] dateAt() {
+		return this.dateAt;
 	}
 
 }

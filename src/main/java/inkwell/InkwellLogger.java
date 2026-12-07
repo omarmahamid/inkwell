@@ -20,6 +20,8 @@ final class InkwellLogger extends LegacyAbstractLogger {
 
 	private static final int ERROR = 4;
 
+	private static final int OFF = 5;
+
 	private final transient RecordWriter writer;
 
 	private final byte[] nameBytes;
@@ -30,7 +32,7 @@ final class InkwellLogger extends LegacyAbstractLogger {
 		this.name = name;
 		this.writer = writer;
 		this.nameBytes = name.getBytes(StandardCharsets.UTF_8);
-		this.threshold = level.toInt() / 10;
+		this.threshold = level == null ? OFF : level.toInt() / 10;
 	}
 
 	@Override

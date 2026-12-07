@@ -41,8 +41,6 @@ final class RecordWriter {
 
 	void write(int level, byte[] logger, String template, int argCount, Object first, Object second, Object[] rest) {
 		var context = this.mdc.context();
-		var thread = context.threadNameBytes();
-		var mdcBytes = context.mdcBytes();
 		var templateText = argCount > 0 ? compiled(template) : textOf(template);
 		var a = argCount > 0 ? normalized(rest != null ? rest[0] : first) : null;
 		var b = argCount > 1 ? normalized(rest != null ? rest[1] : second) : null;
@@ -73,7 +71,7 @@ final class RecordWriter {
 			return;
 		}
 		var timestamp = this.clock.now();
-		this.layout.stamp(r, RecordLayout.PAYLOAD, end, timestamp, level, logger, thread, mdcBytes);
+		this.layout.stamp(r, context.lines(), timestamp);
 		if (stored < end) {
 			r[stored - 1] = '\n';
 		}

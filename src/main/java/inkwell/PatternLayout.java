@@ -2,6 +2,8 @@ package inkwell;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.concurrent.ConcurrentHashMap;
 
 final class PatternLayout {
 
@@ -23,6 +25,10 @@ final class PatternLayout {
 
 	private static final int NEWLINE = 8;
 
+	private static final int CLEAN_MESSAGE = 9;
+
+	private static final int SIMPLE_NAME = -1;
+
 	private static final byte[][] LEVEL_NAMES = {
 			"TRACE".getBytes(StandardCharsets.US_ASCII),
 			"DEBUG".getBytes(StandardCharsets.US_ASCII),
@@ -37,43 +43,66 @@ final class PatternLayout {
 
 	private final byte[][] literals;
 
+	private final int[] targets;
+
+	private final ConcurrentHashMap<byte[], byte[]>[] shortNames;
+
 	private final DateCache dates = new DateCache();
 
-	private final int lastDate;
+	private final byte[] dateSeparators;
+
+	private final int[] dateZones;
+
+	private final int datesWidth;
 
 	private final int messages;
 
 	private final int[] callOps;
 
-	private PatternLayout(int[] ops, byte[][] literals) {
+	@SuppressWarnings("unchecked")
+	private PatternLayout(int[] ops, byte[][] literals, int[] targets) {
 		this.ops = ops;
 		this.literals = literals;
-		var lastDate = -1;
+		this.targets = targets;
+		this.shortNames = new ConcurrentHashMap[ops.length];
 		var messages = 0;
 		var dates = 0;
 		for (var i = 0; i < ops.length; i++) {
 			if (ops[i] == DATE) {
-				lastDate = i;
 				dates++;
 			}
-			if (ops[i] == MESSAGE) {
+			if (ops[i] == MESSAGE || ops[i] == CLEAN_MESSAGE) {
 				messages++;
 			}
-		}
-		this.lastDate = lastDate;
-		this.messages = messages;
-		this.callOps = new int[dates + messages];
-		var next = 0;
-		for (var op : ops) {
-			if (op == DATE || op == MESSAGE) {
-				this.callOps[next++] = op;
+			if (ops[i] == LOGGER && targets[i] != 0) {
+				this.shortNames[i] = new ConcurrentHashMap<>();
 			}
 		}
+		this.messages = messages;
+		this.callOps = new int[dates + messages];
+		this.dateSeparators = new byte[dates];
+		this.dateZones = new int[dates];
+		var next = 0;
+		var date = 0;
+		var datesWidth = 0;
+		for (var i = 0; i < ops.length; i++) {
+			if (ops[i] == DATE) {
+				this.dateSeparators[date] = literals[i][0];
+				this.dateZones[date] = literals[i][1];
+				datesWidth += DateCache.width(literals[i][1]);
+				date++;
+			}
+			if (ops[i] == DATE || ops[i] == MESSAGE || ops[i] == CLEAN_MESSAGE) {
+				this.callOps[next++] = ops[i];
+			}
+		}
+		this.datesWidth = datesWidth;
 	}
 
 	static PatternLayout compile(String pattern) {
 		var ops = new ArrayList<Integer>();
 		var literals = new ArrayList<byte[]>();
+		var targets = new ArrayList<Integer>();
 		var literal = new StringBuilder();
 		var i = 0;
 		while (i < pattern.length()) {
@@ -86,29 +115,62 @@ final class PatternLayout {
 			if (!literal.isEmpty()) {
 				ops.add(LITERAL);
 				literals.add(literal.toString().getBytes(StandardCharsets.UTF_8));
+				targets.add(0);
 				literal.setLength(0);
 			}
-			var rest = pattern.substring(i + 1);
-			var word = conversionWord(rest);
-			ops.add(switch (word) {
-				case "d{ISO8601}", "d" -> DATE;
+			var word = conversionWord(pattern.substring(i + 1));
+			i += 1 + word.length();
+			var brace = word.indexOf('{');
+			var name = brace < 0 ? word : word.substring(0, brace);
+			var option = brace < 0 ? null : word.substring(brace + 1, word.length() - 1);
+			var op = switch (name) {
+				case "d" -> DATE;
 				case "thread", "t" -> THREAD;
 				case "-5level", "-5p" -> LEVEL_PADDED;
 				case "level", "p" -> LEVEL;
 				case "logger", "c" -> LOGGER;
 				case "X" -> MDC;
 				case "msg", "m", "message" -> MESSAGE;
+				case "msgc" -> CLEAN_MESSAGE;
 				case "n" -> NEWLINE;
 				default -> throw new IllegalArgumentException("Unsupported conversion word %" + word + " in pattern " + pattern);
-			});
-			literals.add(null);
-			i += 1 + word.length();
+			};
+			ops.add(op);
+			literals.add(op == DATE ? dateStyle(option, pattern) : null);
+			targets.add(op == LOGGER && option != null ? target(option, pattern) : 0);
 		}
 		if (!literal.isEmpty()) {
 			ops.add(LITERAL);
 			literals.add(literal.toString().getBytes(StandardCharsets.UTF_8));
+			targets.add(0);
 		}
-		return new PatternLayout(ops.stream().mapToInt(Integer::intValue).toArray(), literals.toArray(new byte[0][]));
+		return new PatternLayout(ops.stream().mapToInt(Integer::intValue).toArray(), literals.toArray(new byte[0][]),
+				targets.stream().mapToInt(Integer::intValue).toArray());
+	}
+
+	private static int target(String option, String pattern) {
+		if (!option.equals("0")) {
+			throw new IllegalArgumentException("Unsupported logger name length " + option + " in pattern " + pattern);
+		}
+		return SIMPLE_NAME;
+	}
+
+	private static byte[] dateStyle(String format, String pattern) {
+		return switch (format) {
+			case null -> new byte[] { ',', DateCache.NO_ZONE };
+			case "ISO8601" -> new byte[] { ',', DateCache.NO_ZONE };
+			case "yyyy-MM-dd HH:mm:ss.SSSZ" -> new byte[] { '.', DateCache.ZONE_DIGITS };
+			case "yyyy-MM-dd HH:mm:ss.SSSXXX" -> new byte[] { '.', DateCache.ZONE_WITH_COLON };
+			default -> throw new IllegalArgumentException("Unsupported date format " + format + " in pattern " + pattern);
+		};
+	}
+
+	static byte[] simpleName(byte[] name) {
+		var lastDot = name.length - 1;
+		while (lastDot >= 0 && name[lastDot] != '.') {
+			lastDot--;
+		}
+		return Arrays.copyOfRange(name, lastDot + 1, name.length);
 	}
 
 	private static String conversionWord(String rest) {
@@ -124,7 +186,7 @@ final class PatternLayout {
 
 	int lineBound(ThreadContext context, int level, byte[] logger, int messageBound) {
 		var lines = lines(context, level, logger);
-		return lines.ends()[this.callOps.length] + (this.callOps.length - this.messages) * DateCache.WIDTH + this.messages * messageBound;
+		return lines.ends()[this.callOps.length] + this.datesWidth + this.messages * messageBound;
 	}
 
 	private LineCache lines(ThreadContext context, int level, byte[] logger) {
@@ -139,13 +201,22 @@ final class PatternLayout {
 		var lines = lines(context, level, logger);
 		var bytes = lines.bytes();
 		var ends = lines.ends();
+		var dateAt = lines.dateAt();
 		var at = start;
 		var from = 0;
+		var date = 0;
 		for (var i = 0; i < this.callOps.length; i++) {
 			System.arraycopy(bytes, from, out, at, ends[i] - from);
 			at += ends[i] - from;
 			from = ends[i];
-			at = this.callOps[i] == DATE ? at + DateCache.WIDTH : message(out, at, template, argCount, a, b, more);
+			if (this.callOps[i] == DATE) {
+				dateAt[date] = at;
+				at += DateCache.width(this.dateZones[date++]);
+			} else if (this.callOps[i] == MESSAGE) {
+				at = message(out, at, template, argCount, a, b, more);
+			} else {
+				at = cleaned(out, at, message(out, at, template, argCount, a, b, more));
+			}
 		}
 		var last = ends[this.callOps.length];
 		System.arraycopy(bytes, from, out, at, last - from);
@@ -155,22 +226,32 @@ final class PatternLayout {
 	private void renderFixedParts(LineCache lines, int level, byte[] logger, byte[] thread, byte[] mdc) {
 		var capacity = 0;
 		for (var i = 0; i < this.ops.length; i++) {
-			if (this.ops[i] != DATE && this.ops[i] != MESSAGE) {
-				capacity += width(i, level, logger, thread, mdc);
-			}
+			capacity += switch (this.ops[i]) {
+				case LITERAL -> this.literals[i].length;
+				case THREAD -> thread.length;
+				case LEVEL_PADDED, LEVEL -> 5;
+				case LOGGER -> logger.length;
+				case MDC -> mdc.length;
+				case NEWLINE -> 1;
+				default -> 0;
+			};
 		}
 		var bytes = lines.bytes(capacity);
 		var ends = lines.ends(this.callOps.length + 1);
+		lines.dateAt(this.dateSeparators.length);
 		var at = 0;
 		var part = 0;
 		for (var i = 0; i < this.ops.length; i++) {
 			switch (this.ops[i]) {
-				case DATE, MESSAGE -> ends[part++] = at;
+				case DATE, MESSAGE, CLEAN_MESSAGE -> ends[part++] = at;
 				case LITERAL -> at = copy(this.literals[i], bytes, at, this.literals[i].length);
 				case THREAD -> at = copy(thread, bytes, at, thread.length);
 				case LEVEL_PADDED -> at = copy(LEVEL_NAMES[level], bytes, at, 5);
 				case LEVEL -> at = copy(LEVEL_NAMES[level], bytes, at, LEVEL_WIDTHS[level]);
-				case LOGGER -> at = copy(logger, bytes, at, logger.length);
+				case LOGGER -> {
+					var name = loggerText(i, logger);
+					at = copy(name, bytes, at, name.length);
+				}
 				case MDC -> at = copy(mdc, bytes, at, mdc.length);
 				case NEWLINE -> bytes[at++] = '\n';
 				default -> throw new IllegalStateException("Unknown layout op " + this.ops[i]);
@@ -180,44 +261,52 @@ final class PatternLayout {
 		lines.hold(this, logger, level);
 	}
 
+	static int cleaned(byte[] out, int from, int to) {
+		var i = from;
+		while (i < to && kept(out, i, to)) {
+			i++;
+		}
+		var at = i;
+		for (; i < to; i++) {
+			if (kept(out, i, to)) {
+				out[at++] = out[i];
+			} else if (out[i] == (byte) 0xC2) {
+				i++;
+			}
+		}
+		return at;
+	}
+
+	private static boolean kept(byte[] out, int i, int to) {
+		var b = out[i];
+		if (b >= 0x20) {
+			return b != 0x7F;
+		}
+		if (b == (byte) 0xC2) {
+			return i + 1 >= to || (out[i + 1] & 0xFF) > 0x9F;
+		}
+		if (b < 0) {
+			return true;
+		}
+		return b == '\t' || b == '\n' || (b == '\r' && i + 1 < to && out[i + 1] == '\n');
+	}
+
+	private byte[] loggerText(int op, byte[] logger) {
+		var names = this.shortNames[op];
+		return names == null ? logger : names.computeIfAbsent(logger, PatternLayout::simpleName);
+	}
+
 	private static int copy(byte[] from, byte[] to, int at, int length) {
 		System.arraycopy(from, 0, to, at, length);
 		return at + length;
 	}
 
-	void stamp(byte[] out, int start, int end, long epochNanos, int level, byte[] logger, byte[] thread, byte[] mdc) {
-		var at = start;
-		for (var i = 0; i <= this.lastDate; i++) {
-			at = switch (this.ops[i]) {
-				case DATE -> this.dates.write(epochNanos / 1_000_000L, out, at);
-				case MESSAGE -> at + (end - start - widthWithoutMessages(level, logger, thread, mdc)) / this.messages;
-				default -> at + width(i, level, logger, thread, mdc);
-			};
+	void stamp(byte[] out, LineCache lines, long epochNanos) {
+		var millis = epochNanos / 1_000_000L;
+		var dateAt = lines.dateAt();
+		for (var i = 0; i < this.dateSeparators.length; i++) {
+			this.dates.write(millis, out, dateAt[i], this.dateSeparators[i], this.dateZones[i]);
 		}
-	}
-
-	private int widthWithoutMessages(int level, byte[] logger, byte[] thread, byte[] mdc) {
-		var width = 0;
-		for (var i = 0; i < this.ops.length; i++) {
-			if (this.ops[i] != MESSAGE) {
-				width += width(i, level, logger, thread, mdc);
-			}
-		}
-		return width;
-	}
-
-	private int width(int op, int level, byte[] logger, byte[] thread, byte[] mdc) {
-		return switch (this.ops[op]) {
-			case LITERAL -> this.literals[op].length;
-			case DATE -> DateCache.WIDTH;
-			case THREAD -> thread.length;
-			case LEVEL_PADDED -> 5;
-			case LEVEL -> LEVEL_WIDTHS[level];
-			case LOGGER -> logger.length;
-			case MDC -> mdc.length;
-			case NEWLINE -> 1;
-			default -> throw new IllegalStateException("No fixed width for layout op " + this.ops[op]);
-		};
 	}
 
 	@SuppressWarnings("deprecation")
