@@ -80,5 +80,3 @@ nav:
       - File rotation and retention: design/file-rotation.md
       - Overload policy: design/overload-policy.md
       - Levels at runtime: design/runtime-levels.md
-  - History:
-      - The original design: history/original-design.md
