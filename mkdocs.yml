@@ -68,5 +68,10 @@ nav:
       - Method: benchmarks/method.md
       - Lab notebook: benchmarks/lab-notebook.md
   - Limits and open work: limits.md
+  - Designs for 0.2.0:
+      - Overview: design/index.md
+      - File rotation and retention: design/file-rotation.md
+      - Overload policy: design/overload-policy.md
+      - Levels at runtime: design/runtime-levels.md
   - History:
       - The original design: history/original-design.md
