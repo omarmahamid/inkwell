@@ -145,6 +145,14 @@ Consecutive ids land like this:
 
 Each new point falls into one of the largest gaps left by the earlier ones. No two points are close, and no large hole remains.
 
+### Try it
+
+Choose a multiplier, move the sliders, and press the play button to add the thread ids one by one. "Golden ratio" is the textbook form with the top bits. "Golden, middle bits" is what the code does today.
+
+<iframe src="../../assets/golden-ratio.html" title="Interactive wheel: where consecutive thread ids land for different multipliers" style="width:100%;height:1780px;border:1px solid var(--md-default-fg-color--lightest);border-radius:6px" loading="lazy"></iframe>
+
+[Open it on its own page](../assets/golden-ratio.html){ target=_blank }
+
 ### The proof
 
 Let \(\lVert x \rVert\) be the distance from \(x\) to the nearest integer.

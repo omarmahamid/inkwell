@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkwell: spreading threads over stripes with the golden ratio</title>
+<style>
+:root { --bg: #fbfaf6; --panel: #ffffff; --ink: #1b1b1b; --soft: #66665f; --line: #d6d3c8; --empty: #eceae2; --good: #2f6f6a; --bad: #b3402e; --new: #e0a526; }
+@media (prefers-color-scheme: dark) {
+	:root { --bg: #151614; --panel: #1e201d; --ink: #ecebe6; --soft: #a6a69f; --line: #3a3c37; --empty: #2b2d29; --good: #4fa39b; --bad: #ee7a66; --new: #e0a526; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+.mono, code { font-family: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+main { max-width: 1240px; margin: 0 auto; padding: 22px 16px 48px; }
+h1 { font-size: 25px; margin: 0 0 6px; text-wrap: balance; }
+p.lead { margin: 0 0 18px; color: var(--soft); max-width: 82ch; }
+.grid { display: grid; grid-template-columns: minmax(320px, 1.25fr) minmax(300px, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); margin: 0 0 10px; font-weight: 600; }
+svg { width: 100%; height: auto; display: block; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 11px; cursor: pointer; }
+button:hover { border-color: var(--ink); }
+button.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+button.big { font-weight: 600; border-color: var(--ink); padding: 8px 18px; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--new); outline-offset: 2px; }
+label.row { display: grid; grid-template-columns: 9.5em 1fr 3.2em; gap: 10px; align-items: center; margin-bottom: 8px; color: var(--soft); }
+label.row output { color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; }
+select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+.formula { background: var(--empty); border-radius: 6px; padding: 9px 11px; font-size: 13.5px; overflow-x: auto; white-space: nowrap; margin-bottom: 6px; }
+.what { color: var(--soft); font-size: 13.5px; margin: 0 0 4px; min-height: 3em; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat { border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px; }
+.stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.stat small { color: var(--soft); }
+.stat.good b { color: var(--good); } .stat.bad b { color: var(--bad); }
+.legend { display: flex; flex-wrap: wrap; gap: 5px 16px; font-size: 12.5px; color: var(--soft); margin-top: 8px; }
+.legend i { display: inline-block; width: 20px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.proof { font-size: 13.5px; margin: 10px 0 0; }
+.proof b.ok { color: var(--good); } .proof b.no { color: var(--bad); }
+.foot { color: var(--soft); font-size: 13px; margin-top: 16px; }
+.foot a { color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+	<h1>Inkwell: spreading threads over stripes with the golden ratio</h1>
+	<p class="lead">Inkwell is a logging backend for Java. Its shared memory is cut into stripes, and every thread must get one, with as few threads as possible sharing. The rule: multiply the thread id by a fixed number and keep some bits. Pick the multiplier below and watch where consecutive thread ids land.</p>
+
+	<div class="grid">
+		<section class="panel">
+			<svg id="wheel" viewBox="0 0 700 700" role="img" aria-label="Wheel of stripes with the ids placed on it"></svg>
+			<div class="legend">
+				<span><i style="background:var(--empty);border:1px solid var(--line)"></i>empty stripe</span>
+				<span><i style="background:var(--good)"></i>one id</span>
+				<span><i style="background:var(--bad)"></i>two or more ids</span>
+				<span><i style="background:var(--new)"></i>the newest id</span>
+			</div>
+		</section>
+
+		<div>
+			<section class="panel" style="margin-bottom:14px">
+				<h2>The multiplier</h2>
+				<div class="choices" id="choices"></div>
+				<div class="formula mono" id="formula"></div>
+				<p class="what" id="what"></p>
+			</section>
+
+			<section class="panel" style="margin-bottom:14px">
+				<h2>The ids and the stripes</h2>
+				<label class="row">number of ids <input id="n" type="range" min="1" max="64" value="12"><output id="nOut">12</output></label>
+				<label class="row">first id <input id="start" type="range" min="1" max="2000" value="1"><output id="startOut">1</output></label>
+				<label class="row">step between ids <input id="step" type="range" min="1" max="64" value="1"><output id="stepOut">1</output></label>
+				<label class="row">stripes <select id="s"><option>8</option><option>16</option><option selected>32</option><option>64</option></select><span></span></label>
+				<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+					<button id="play" class="big">▶ Add the ids one by one</button>
+					<button id="shuffle" hidden>New random draw</button>
+				</div>
+			</section>
+
+			<section class="panel">
+				<h2>What happened</h2>
+				<div class="stats">
+					<div class="stat" id="stUsed"><b></b><small>stripes used</small></div>
+					<div class="stat" id="stWorst"><b></b><small>most ids in one stripe</small></div>
+					<div class="stat" id="stGap"><b></b><small>closest two ids, in stripe widths</small></div>
+					<div class="stat" id="stLargest"><b></b><small>new ids that landed in a largest gap</small></div>
+				</div>
+				<p class="proof" id="proof"></p>
+			</section>
+		</div>
+	</div>
+
+	<p class="foot">The constant <code>0x9E3779B97F4A7C15</code> is 2<sup>64</sup> ÷ golden ratio. It is not Inkwell's invention: the JDK uses it in <code>ThreadLocalRandom</code> and <code>SplittableRandom</code>, and its 32-bit form in <code>ThreadLocal</code> and in the probe that <code>LongAdder</code> uses to pick a cell. The proof of the guarantee, in six steps: <a href="https://omarmahamid.github.io/inkwell/how-it-works/patterns/">omarmahamid.github.io/inkwell/how-it-works/patterns</a></p>
+</main>
+
+<script>
+const C = 0x9E3779B97F4A7C15n, M = (1n << 64n) - 1n, ROOT = Math.sqrt(5) + 0.5;
+const $ = id => document.getElementById(id);
+let seed = 7, mode = "golden", shown = null, timer = null;
+
+function hashed(id) {
+	let x = (id * 2654435761 + seed * 40503) >>> 0;
+	x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; x = Math.imul(x, 3266489917) >>> 0; x ^= x >>> 16;
+	return (x >>> 0) / 4294967296;
+}
+const modes = {
+	golden: { name: "Golden ratio", place: (id, s) => Number((BigInt(id) * C & M) >> 11n) / 2 ** 53,
+		formula: s => `stripe = (id * 0x9E3779B97F4A7C15L) >>> ${64 - Math.log2(s)}`,
+		what: "2⁶⁴ ÷ 1.618…  Each id turns the wheel by 222.5°. Every new id lands in one of the largest gaps left by the earlier ones." },
+	middle: { name: "Golden, middle bits", place: (id, s) => Number(((BigInt(id) * C & M) >> 20n) & (BigInt(s) * 1048576n - 1n)) / (s * 1048576),
+		formula: s => `stripe = ((id * 0x9E3779B97F4A7C15L) >>> 40) & ${s - 1}`,
+		what: "What Inkwell 0.1.0 does: the same constant, but bits 40 and up are kept, not the top bits. The even spread is lost: it behaves like a random choice." },
+	half: { name: "× 0.5", place: id => (id % 2) / 2,
+		formula: s => `stripe = (id * 0x8000000000000000L) >>> ${64 - Math.log2(s)}`,
+		what: "0.5 × 2⁶⁴. Twice 0.5 is a whole number, so every second id lands on the same point." },
+	sixTenths: { name: "× 0.6", place: id => (id * 3 % 5) / 5,
+		formula: s => `stripe = (id * 0x999999999999999AL) >>> ${64 - Math.log2(s)}`,
+		what: "0.6 × 2⁶⁴. Five times 0.6 is a whole number, so the pattern repeats after five ids." },
+	plain: { name: "No multiplier", place: (id, s) => ((id % s) + 0.5) / s,
+		formula: s => `stripe = id & ${s - 1}`,
+		what: "Perfect for ids that follow each other. Set the step to the number of stripes (ids 32, 64, 96, …) and all of them share one stripe." },
+	random: { name: "Random", place: id => hashed(id),
+		formula: s => `stripe = random(0, ${s - 1})`,
+		what: "Each id gets a random stripe. Some stripes get two or three ids by chance while others stay empty." },
+};
+
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, text) {
+	const e = document.createElementNS(NS, tag);
+	for (const k in attrs) e.setAttribute(k, attrs[k]);
+	if (text !== undefined) e.textContent = text;
+	return e;
+}
+const polar = (r, f) => { const a = f * 2 * Math.PI - Math.PI / 2; return [350 + r * Math.cos(a), 350 + r * Math.sin(a)]; };
+function arcPath(r0, r1, f0, f1) {
+	const [x0, y0] = polar(r1, f0), [x1, y1] = polar(r1, f1), [x2, y2] = polar(r0, f1), [x3, y3] = polar(r0, f0);
+	return `M${x0},${y0} A${r1},${r1} 0 0 1 ${x1},${y1} L${x2},${y2} A${r0},${r0} 0 0 0 ${x3},${y3} Z`;
+}
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function compute(n, start, s, step) {
+	const place = modes[mode].place, points = [], count = new Array(s).fill(0);
+	let inLargest = 0;
+	for (let i = 0; i < n; i++) {
+		const f = place(start + i * step, s);
+		if (points.length > 0) {
+			const sorted = points.map(p => p.f).sort((a, b) => a - b);
+			let largest = 0, mine = 0;
+			for (let k = 0; k < sorted.length; k++) {
+				const a = sorted[k], b = k + 1 < sorted.length ? sorted[k + 1] : sorted[0] + 1, gap = b - a;
+				if (gap > largest) largest = gap;
+				const g = f >= a ? f : f + 1;
+				if (g > a && g < b) mine = gap;
+			}
+			if (mine >= largest - 1e-9) inLargest++;
+		}
+		const b = Math.min(s - 1, Math.floor(f * s));
+		count[b]++;
+		points.push({ id: start + i * step, f, b });
+	}
+	let closest = 1;
+	const sorted = points.map(p => p.f).sort((a, b) => a - b);
+	for (let k = 0; k < sorted.length && sorted.length > 1; k++) {
+		const gap = (k + 1 < sorted.length ? sorted[k + 1] : sorted[0] + 1) - sorted[k];
+		if (gap < closest) closest = gap;
+	}
+	return { points, count, inLargest, closest, used: count.filter(c => c > 0).length, worst: Math.max(...count) };
+}
+
+function render() {
+	const total = +$("n").value, start = +$("start").value, s = +$("s").value, step = +$("step").value;
+	const n = shown === null ? total : shown;
+	const r = compute(n, start, s, step);
+	const svg = $("wheel");
+	svg.replaceChildren();
+	const gap = s > 32 ? 0.0015 : 0.003;
+	for (let b = 0; b < s; b++) {
+		const fill = r.count[b] === 0 ? css("--empty") : r.count[b] === 1 ? css("--good") : css("--bad");
+		svg.appendChild(el("path", { d: arcPath(205, 262, b / s + gap, (b + 1) / s - gap), fill }));
+		if (r.count[b] > 1 && s <= 32) {
+			const [x, y] = polar(233, (b + 0.5) / s);
+			svg.appendChild(el("text", { x, y: y + 6, "text-anchor": "middle", "font-size": 17, "font-weight": 700, fill: "#fff" }, r.count[b]));
+		}
+	}
+	const labels = n <= 24 && start + n * step < 10000;
+	r.points.forEach((p, i) => {
+		const newest = shown !== null && i === r.points.length - 1;
+		const [x, y] = polar(279, p.f);
+		svg.appendChild(el("circle", { cx: x, cy: y, r: newest ? 10 : 6, fill: newest ? css("--new") : css("--ink"), stroke: css("--panel"), "stroke-width": 2 }));
+		if (labels) {
+			const [tx, ty] = polar(310, p.f);
+			svg.appendChild(el("text", { x: tx, y: ty + 6, "text-anchor": "middle", "font-size": 18, "font-weight": 600, fill: css("--ink") }, p.id));
+		}
+	});
+	const allAlone = r.worst <= 1;
+	svg.appendChild(el("text", { x: 350, y: 338, "text-anchor": "middle", "font-size": 64, "font-weight": 700, fill: allAlone ? css("--good") : css("--bad") }, `${r.used} of ${Math.min(n, s)}`));
+	svg.appendChild(el("text", { x: 350, y: 376, "text-anchor": "middle", "font-size": 20, fill: css("--ink") }, "stripes used"));
+	svg.appendChild(el("text", { x: 350, y: 410, "text-anchor": "middle", "font-size": 16, fill: css("--soft") }, `${n} id${n === 1 ? "" : "s"}, ${s} stripes`));
+
+	$("formula").textContent = modes[mode].formula(s);
+	$("what").textContent = modes[mode].what;
+	const set = (id, value, good) => { $(id).querySelector("b").textContent = value; $(id).className = "stat " + (good === null ? "" : good ? "good" : "bad"); };
+	set("stUsed", `${r.used} of ${Math.min(n, s)}`, r.used === Math.min(n, s));
+	set("stWorst", r.worst, n <= s ? r.worst <= 1 : r.worst <= Math.ceil(n / s));
+	set("stGap", n > 1 ? (r.closest * s).toFixed(2) : "–", n > 1 ? r.closest * s >= 1 : null);
+	set("stLargest", n > 1 ? `${r.inLargest} of ${n - 1}` : "–", n > 1 ? r.inLargest === n - 1 : null);
+
+	const limit = 1 + Math.floor((n - 1) * ROOT / s);
+	if (step > 1) {
+		$("proof").innerHTML = `The guarantee is proved for ids that follow each other (step 1). With a step of ${step} nothing is promised for any multiplier. Compare “No multiplier” at a step of ${s} with “Golden ratio”.`;
+	} else if (mode === "golden") {
+		const holds = r.worst <= limit;
+		$("proof").innerHTML = `Proved for this multiplier: with ${n} consecutive ids and ${s} stripes, at most <b>${limit}</b> id${limit === 1 ? "" : "s"} can share a stripe. Here: <b class="${holds ? "ok" : "no"}">${r.worst}</b>.` +
+			(limit === 1 ? " So every id is certain to be alone, whatever the first id is. Move the “first id” slider to check." : "");
+	} else {
+		$("proof").innerHTML = `The golden multiplier guarantees at most <b>${limit}</b> per stripe for these settings. This choice gives <b class="${r.worst <= limit ? "ok" : "no"}">${r.worst}</b>, and has no such guarantee.`;
+	}
+}
+
+function stop() { clearInterval(timer); timer = null; shown = null; $("play").textContent = "▶ Add the ids one by one"; }
+$("play").onclick = () => {
+	if (timer) { stop(); render(); return; }
+	shown = 1; $("play").textContent = "■ Stop"; render();
+	timer = setInterval(() => {
+		if (shown >= +$("n").value) { stop(); render(); return; }
+		shown++; render();
+	}, 420);
+};
+$("choices").innerHTML = Object.entries(modes).map(([key, m]) => `<button data-m="${key}">${m.name}</button>`).join("");
+function pick(key) {
+	mode = key;
+	for (const b of $("choices").children) b.classList.toggle("on", b.dataset.m === key);
+	$("shuffle").hidden = key !== "random";
+	render();
+}
+$("choices").onclick = e => { if (e.target.dataset.m) pick(e.target.dataset.m); };
+$("shuffle").onclick = () => { seed++; render(); };
+for (const id of ["n", "start", "step"]) $(id).oninput = () => { $(id + "Out").textContent = $(id).value; if (timer) stop(); render(); };
+$("s").onchange = () => { if (timer) stop(); render(); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+pick("golden");
+</script>
+</body>
+</html>
