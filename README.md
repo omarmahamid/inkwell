@@ -34,9 +34,6 @@ logger.info("order {} placed by {}", 42L, "alice");
 
 ![Lines written per second](docs/assets/throughput.svg)
 
-> [!WARNING]
-> **Prototype.** Every number comes from one 10-core macOS laptop. Inkwell has not been run on Linux. Log4j2 ran at its default settings. See [what is not proven](#what-is-not-proven) before you depend on it.
-
 ## Why it is fast
 
 | | What Inkwell does | What it avoids |
