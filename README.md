@@ -11,6 +11,7 @@ A drop-in SLF4J 2 backend for code that logs through SLF4J. Code that calls Logb
 [![Java 25](https://img.shields.io/badge/Java-25-blue)](https://openjdk.org/projects/jdk/25/)
 [![SLF4J 2](https://img.shields.io/badge/SLF4J-2.x-brightgreen)](https://www.slf4j.org/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.omarmahamid/inkwell)](https://central.sonatype.com/artifact/io.github.omarmahamid/inkwell)
 [![Status](https://img.shields.io/badge/status-prototype-orange)](docs/limits.md)
 
 [Documentation site](https://omarmahamid.github.io/inkwell/) · [Quick start](#quick-start) · [Spring Boot](#spring-boot) · [How it works](#how-it-works) · [Benchmarks](#benchmarks)
@@ -51,15 +52,7 @@ logger.info("order {} placed by {}", 42L, "alice");
 
 Requires Java 25. Inkwell must be the only SLF4J backend on the classpath.
 
-**1. Build it** (not on Maven Central yet)
-
-```
-git clone https://github.com/omarmahamid/inkwell.git
-cd inkwell
-mvn install
-```
-
-**2. Add it**
+**1. Add it** from Maven Central
 
 ```xml
 <dependency>
@@ -69,7 +62,11 @@ mvn install
 </dependency>
 ```
 
-**3. Configure it** in `src/main/resources/inkwell.properties`
+```kotlin
+implementation("io.github.omarmahamid:inkwell:0.1.0")
+```
+
+**2. Configure it** in `src/main/resources/inkwell.properties`
 
 ```properties
 inkwell.ring=mapped
@@ -80,7 +77,7 @@ inkwell.level.com.example.orders=DEBUG
 inkwell.shutdownHook=true
 ```
 
-**4. Log as you always did**
+**3. Log as you always did**
 
 ```java
 import org.slf4j.Logger;
@@ -308,7 +305,7 @@ The site also has a live simulation of the three designs running side by side.
 mvn verify
 ```
 
-`mvn verify` runs 25 tests. 12 log through the real `org.slf4j.Logger` and check the written lines. 4 start a separate JVM: they cover the properties file, the shutdown hook, and a process that dies with lines still in the ring, which the next start must write out.
+`mvn verify` runs 32 tests. 12 log through the real `org.slf4j.Logger` and check the written lines. 4 start a separate JVM: they cover the properties file, the shutdown hook, and a process that dies with lines still in the ring, which the next start must write out.
 
 ```
 bench/fetch-libs.sh

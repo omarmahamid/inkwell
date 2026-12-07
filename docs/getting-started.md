@@ -6,17 +6,9 @@
 - SLF4J 2.x on the classpath. Inkwell declares `slf4j-api` 2.0.20.
 - Inkwell must be the only SLF4J provider on the classpath. Remove `logback-classic`, `log4j-slf4j2-impl` and `slf4j-simple`.
 
-## 1. Build and install
+## 1. Add the dependency
 
-Inkwell is not on Maven Central yet. Build it from source:
-
-```
-git clone https://github.com/omarmahamid/inkwell.git
-cd inkwell
-mvn install
-```
-
-## 2. Add the dependency
+Inkwell is on Maven Central.
 
 === "Maven"
 
@@ -51,7 +43,7 @@ If a framework brings logback in, exclude it. For Spring Boot:
 
 The [Spring Boot page](spring-boot.md) has the complete setup and a measured comparison.
 
-## 3. Configure it
+## 2. Configure it
 
 The simplest way is a file named `inkwell.properties` in `src/main/resources`:
 
@@ -100,7 +92,7 @@ public final class Application {
 
 A logger declared as a `static final` field is created when its class loads. If the class with `main` has one, use the properties file.
 
-## 4. Override settings for one run
+## 3. Override settings for one run
 
 ```
 java -Dinkwell.ring=mapped \
@@ -111,7 +103,7 @@ java -Dinkwell.ring=mapped \
 
 With no configuration at all, Inkwell uses a heap ring and writes to standard output.
 
-## 5. Stop it on shutdown
+## 4. Stop it on shutdown
 
 The drainer is a daemon thread. Lines still in the ring when the JVM exits are not written unless Inkwell is stopped first.
 

@@ -33,7 +33,6 @@ None known. Two hangs listed here earlier are fixed and covered by tests:
 | A drop policy | Inkwell always blocks when full |
 | Checksums on records | A corrupted ring file is not detected |
 | Counters | No metrics on backlog, waits or recovered lines beyond `recoveredRecords()` |
-| A release on Maven Central | Build from source |
 
 ## Behaviour to know about
 

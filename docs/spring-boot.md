@@ -177,7 +177,6 @@ What it does not show:
 Run it yourself:
 
 ```
-mvn install
 cd bench/service
 mvn package -Pinkwell
 mvn package -Plogback
@@ -196,7 +195,6 @@ A Spring Boot `LoggingSystem` for Inkwell would fix the first two. It is not wri
 ## Run the example
 
 ```
-mvn install
 cd examples/spring-boot
 mvn package
 java -jar target/inkwell-spring-boot-example-0.1.0-SNAPSHOT.jar
