@@ -53,9 +53,9 @@ private int stripeOf(Thread thread) {
 }
 ```
 
-The thread id is multiplied by a large odd constant and the middle bits are kept. Consecutive thread ids land in different stripes. A thread always gets the same stripe, so its lines stay in order.
+The thread id is multiplied by a large odd constant and five middle bits are kept. A thread always gets the same stripe, so its lines stay in order.
 
-Two threads can hash to the same stripe. They then compete on that stripe's `tail` and nothing else.
+Two threads can hash to the same stripe: thread ids 1 to 8, for example, use 7 of the 32 stripes. They then compete on that stripe's `tail` and nothing else. [Patterns worth knowing](patterns.md#choosing-a-stripe-golden-ratio-hashing) explains the constant, proves what it guarantees, and shows what the current shift gives up.
 
 ## Claiming space
 

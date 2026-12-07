@@ -36,6 +36,8 @@ markdown_extensions:
   - tables
   - toc:
       permalink: true
+  - pymdownx.arithmatex:
+      generic: true
   - pymdownx.details
   - pymdownx.highlight:
       anchor_linenums: true
@@ -47,6 +49,10 @@ markdown_extensions:
         - name: mermaid
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
 
 nav:
   - Home: index.md
@@ -61,6 +67,7 @@ nav:
       - Formatting on the calling thread: how-it-works/formatting.md
       - The drainer: how-it-works/drainer.md
       - Crash recovery: how-it-works/crash-recovery.md
+      - Patterns worth knowing: how-it-works/patterns.md
       - Compared with logback and Log4j2: how-it-works/compared.md
   - Live simulation: simulation.md
   - Benchmarks:
