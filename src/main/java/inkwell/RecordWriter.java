@@ -91,6 +91,8 @@ final class RecordWriter {
 		return fresh;
 	}
 
+	// Multiplicative hashing: 0x9E3779B97F4A7C15 is 2^64 / golden ratio, which spreads consecutive ids evenly.
+	// The shift picks bits 40..44 of the product; 40 is arbitrary, the textbook form keeps the top bits.
 	private int stripeOf(Thread thread) {
 		return (int) ((thread.threadId() * 0x9E3779B97F4A7C15L) >>> 40) & this.stripeMask;
 	}

@@ -13,6 +13,7 @@ import java.nio.file.StandardOpenOption;
 
 final class Ring {
 
+	// The ASCII bytes of "INKWELL1": marks a file as an Inkwell ring.
 	static final long MAGIC = 0x494E4B57454C4C31L;
 
 	static final byte KIND_LOG = 1;
@@ -27,6 +28,7 @@ final class Ring {
 
 	private static final long FILE_HEADER = 4096;
 
+	// tail, head and clean each get their own 128 bytes, so callers and the drainer never write the same cache line.
 	private static final long LINE = 128;
 
 	private static final long STRIPE_HEADER = 3 * LINE;
@@ -84,6 +86,7 @@ final class Ring {
 		}
 	}
 
+	// Rounds up to the next multiple of 4096, so the stripe data starts on a memory page boundary.
 	private static long dataStart(int stripes) {
 		return (FILE_HEADER + stripes * STRIPE_HEADER + 4095) & ~4095L;
 	}
