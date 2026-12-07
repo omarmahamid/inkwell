@@ -266,9 +266,20 @@ All tables, the method and every change that was tried: [benchmark docs](docs/be
 - **"Fastest" is not claimed.** Inkwell was measured against logback and against Log4j2 at default settings. It was not measured against a tuned Log4j2 or against Chronicle Logger.
 - **Worst-case delay.** Timed from each call's scheduled start, Inkwell's p99.9 is 2.3 to 4.0 ms at 1 to 16 threads, against 0.016 to 0.57 ms for Log4j2. A control run with logging switched off shows the same gap, so the cause is outside the log call. It has not been found.
 - **Linux.** Not run. Everything here is macOS on one machine.
-- **Missing features.** No file rotation, no JSON output, no level changes at runtime, no Spring Boot `logging.*` support.
 
 The full list is in [Limits and open work](docs/limits.md).
+
+## In progress
+
+Version 0.2.0 is being built on `main`.
+
+| Feature | State |
+|---|---|
+| File rotation and retention | [Designed](docs/design/file-rotation.md), not built |
+| Overload policy: drop or bounded wait when the ring is full | [Designed](docs/design/overload-policy.md), not built |
+| Level changes at runtime | [Designed](docs/design/runtime-levels.md), not built |
+| JSON output | Planned, no design yet |
+| Spring Boot `logging.*` support | Planned, no design yet |
 
 ## Documentation
 

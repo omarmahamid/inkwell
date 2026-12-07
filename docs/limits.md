@@ -24,13 +24,13 @@ None known. Two hangs listed here earlier are fixed and covered by tests:
 
 | Feature | Notes |
 |---|---|
-| File rotation | `Sinks.file` appends to one file forever |
-| Reconfiguration at runtime | Configuration and levels are read once, at first use |
+| File rotation | `Sinks.file` appends to one file forever. [Designed for 0.2.0](design/file-rotation.md) |
+| Reconfiguration at runtime | Configuration and levels are read once, at first use. [Level changes are designed for 0.2.0](design/runtime-levels.md) |
 | A Spring Boot `LoggingSystem` | `logging.level.*` and the other `logging.*` properties do not reach Inkwell |
 | JSON output | Text lines only |
 | More pattern words | See the [supported list](configuration.md#pattern) |
 | Markers | Accepted and ignored |
-| A drop policy | Inkwell always blocks when full |
+| A drop policy | Inkwell always blocks when full. [Designed for 0.2.0](design/overload-policy.md) |
 | Checksums on records | A corrupted ring file is not detected |
 | Counters | No metrics on backlog, waits or recovered lines beyond `recoveredRecords()` |
 
@@ -48,8 +48,20 @@ None known. Two hangs listed here earlier are fixed and covered by tests:
 
 ## Planned next
 
+In progress for 0.2.0, each with a [design](design/index.md):
+
+1. File rotation and retention.
+2. An overload policy: drop or bounded wait when the ring is full.
+3. Level changes at runtime.
+
+Planned after that, with no design yet:
+
+1. JSON output.
+2. A Spring Boot `LoggingSystem`, so that `logging.level.*` and the other `logging.*` properties work.
+
+Measurement work:
+
 1. Find the cause of the p99.9 gap to Log4j2.
 2. Measure against a tuned Log4j2 and against Chronicle Logger.
 3. Run everything on a quiet Linux machine.
 4. Measure one stripe against many, to show what stripes alone are worth.
-5. A Spring Boot `LoggingSystem`, so that `logging.level.*` works.
