@@ -1,10 +1,11 @@
-package inkwell;
+package inkwell.internal.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
-import inkwell.internal.engine.Engine;
-import inkwell.internal.engine.InkwellMdcAdapter;
+import inkwell.RingKind;
+import inkwell.Sink;
+import inkwell.Sinks;
 import inkwell.internal.ring.RecordLayout;
 import inkwell.testsupport.RolledFiles;
 import java.io.ByteArrayOutputStream;
@@ -21,6 +22,10 @@ class EngineTest {
 	private static final byte[] LOGGER = "orders".getBytes(StandardCharsets.UTF_8);
 
 	private static final int INFO = 2;
+
+	private static final String DEFAULT_PATTERN = "%d{ISO8601} [%thread] %-5level %logger %X - %msg%n";
+
+	private static final long WINDOW_NANOS = 250_000L;
 
 	@Test
 	void aLineLongerThanHalfAStripeIsCutAndTheNextLineStillArrives() {
@@ -84,14 +89,7 @@ class EngineTest {
 	@Test
 	void aRollingFileSinkKeepsEveryLineOverAllFilesWithNoneLostOrDuplicated(@TempDir Path directory) {
 		var sink = Sinks.rollingFile(directory.resolve("application.log")).maxBytes(4096).build();
-		var config = InkwellConfig.builder()
-				.ring(RingKind.HEAP)
-				.stripes(1)
-				.stripeBytes(4096)
-				.pattern("%msg%n")
-				.sink(sink)
-				.build();
-		var engine = new Engine(config.engineSettings(), new InkwellMdcAdapter());
+		var engine = new Engine(new EngineSettings(RingKind.HEAP, null, 1, 4096, sink, "%msg%n", WINDOW_NANOS), new InkwellMdcAdapter());
 		engine.start();
 
 		assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
@@ -107,13 +105,7 @@ class EngineTest {
 	}
 
 	private static Engine engine(Sink sink) {
-		var config = InkwellConfig.builder()
-				.ring(RingKind.HEAP)
-				.stripes(1)
-				.stripeBytes(4096)
-				.sink(sink)
-				.build();
-		return new Engine(config.engineSettings(), new InkwellMdcAdapter());
+		return new Engine(new EngineSettings(RingKind.HEAP, null, 1, 4096, sink, DEFAULT_PATTERN, WINDOW_NANOS), new InkwellMdcAdapter());
 	}
 
 	private static final class FailingSink implements Sink {
