@@ -43,6 +43,9 @@
         <junit.version>6.0.3</junit.version>
         <jmh.version>1.37</jmh.version>
         <assertj.version>3.27.7</assertj.version>
+        <commons-compress.version>1.28.0</commons-compress.version>
+        <xz.version>1.12</xz.version>
+        <zstd-jni.version>1.6.0-1</zstd-jni.version>
     </properties>
 
     <dependencies>
@@ -50,6 +53,24 @@
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
             <version>${slf4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-compress</artifactId>
+            <version>${commons-compress.version}</version>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.tukaani</groupId>
+            <artifactId>xz</artifactId>
+            <version>${xz.version}</version>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>com.github.luben</groupId>
+            <artifactId>zstd-jni</artifactId>
+            <version>${zstd-jni.version}</version>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
