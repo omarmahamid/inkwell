@@ -20,6 +20,10 @@ public final class Sinks {
 		}
 	}
 
+	public static RollingFileSink.Builder rollingFile(Path file) {
+		return new RollingFileSink.Builder(file);
+	}
+
 	public static Sink stream(OutputStream stream) {
 		return new StreamSink(stream);
 	}
