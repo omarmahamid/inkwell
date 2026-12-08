@@ -1,12 +1,13 @@
-package inkwell;
+package inkwell.internal.sink;
 
+import inkwell.Sink;
 import java.io.IOException;
 
-final class FanOutSink implements Sink {
+public final class FanOutSink implements Sink {
 
 	private final Sink[] sinks;
 
-	FanOutSink(Sink[] sinks) {
+	public FanOutSink(Sink[] sinks) {
 		this.sinks = sinks.clone();
 	}
 

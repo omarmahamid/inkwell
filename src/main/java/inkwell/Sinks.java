@@ -1,5 +1,9 @@
 package inkwell;
 
+import inkwell.internal.sink.DiscardSink;
+import inkwell.internal.sink.FanOutSink;
+import inkwell.internal.sink.FileSink;
+import inkwell.internal.sink.StreamSink;
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;

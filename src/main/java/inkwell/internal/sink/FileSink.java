@@ -1,16 +1,17 @@
-package inkwell;
+package inkwell.internal.sink;
 
+import inkwell.Sink;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
-final class FileSink implements Sink {
+public final class FileSink implements Sink {
 
 	private final FileChannel channel;
 
-	FileSink(Path file) throws IOException {
+	public FileSink(Path file) throws IOException {
 		this.channel = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
 	}
 

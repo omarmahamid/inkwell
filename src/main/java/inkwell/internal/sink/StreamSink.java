@@ -1,13 +1,14 @@
-package inkwell;
+package inkwell.internal.sink;
 
+import inkwell.Sink;
 import java.io.IOException;
 import java.io.OutputStream;
 
-final class StreamSink implements Sink {
+public final class StreamSink implements Sink {
 
 	private final OutputStream stream;
 
-	StreamSink(OutputStream stream) {
+	public StreamSink(OutputStream stream) {
 		this.stream = stream;
 	}
 

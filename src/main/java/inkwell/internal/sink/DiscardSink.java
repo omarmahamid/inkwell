@@ -1,6 +1,8 @@
-package inkwell;
+package inkwell.internal.sink;
 
-final class DiscardSink implements Sink {
+import inkwell.Sink;
+
+public final class DiscardSink implements Sink {
 
 	@Override
 	public void write(byte[] buffer, int length) {
