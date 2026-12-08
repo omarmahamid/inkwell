@@ -71,11 +71,18 @@ Every key of the properties file can also be given as a `-D` flag.
 | `inkwell.ring` | `heap` | `heap` or `mapped`. |
 | `inkwell.file` | none | The ring file. Required for `mapped`. |
 | `inkwell.sink` | `stdout` | `stdout`, `discard` or `file:<path>`. |
-| `inkwell.file.maxBytes` | none | Roll the log file before it would pass this size. See [Rolling files](#rolling-files). |
-| `inkwell.file.roll` | `none` | `hourly`, `daily` or `none`. |
+| `inkwell.sink` (rolling) | | `rolling:<pattern>` writes straight into pattern names. See [Rolling files](#rolling-files). |
+| `inkwell.file.pattern` | date and index next to the file | The names of finished files. |
+| `inkwell.file.maxBytes` | none | Roll before the file would pass this size. Bytes, or `KB`, `MB`, `GB`. |
+| `inkwell.file.roll` | `none` | `hourly`, `daily` or `none`. Only without a pattern. |
+| `inkwell.file.cron` | none | Roll at the fire times of a Quartz expression. |
+| `inkwell.file.rollOnStart` | `false` | Roll a file that holds bytes when the sink opens. |
+| `inkwell.file.compress` | `none` | `gzip`, `zip`, `deflate`, `bzip2`, `xz`, `zstd` or `none`. |
 | `inkwell.file.maxFiles` | none | Keep at most this many finished files. |
-| `inkwell.file.maxTotalBytes` | none | Keep the finished files plus the active file under this many bytes. |
+| `inkwell.file.maxTotalBytes` | none | Keep the finished files plus the current file under this size. |
 | `inkwell.file.maxAgeDays` | none | Delete finished files older than this many days. |
+| `inkwell.file.cleanOnStart` | `false` | Apply the retention limits when the sink opens. |
+| `inkwell.file.shared` | `false` | Several processes write the same files. |
 | `inkwell.stripes` | smallest power of two at or above 2 x cores | Also sets the builder's default. |
 | `inkwell.stripeBytes` | `1048576` | Also sets the builder's default. |
 | `inkwell.windowNanos` | `250000` | Also sets the builder's default. |
@@ -124,7 +131,8 @@ A line logged after `stop()` has returned is discarded. The call returns, it nev
 | Factory | Writes to | Notes |
 |---|---|---|
 | `Sinks.file(Path)` | A file, opened for append and created if missing | No rotation. No `fsync`: the bytes are handed to the operating system. |
-| `Sinks.rollingFile(Path)` | A file that is split by size or time, with old files deleted | Returns a builder. See [Rolling files](#rolling-files). |
+| `Sinks.rollingFile(Path)` | A file that is rolled by size, period or cron, with finished files renamed, compressed and deleted | Returns a builder. See [Rolling files](#rolling-files). |
+| `Sinks.rollingPattern(String)` | Files named by a pattern, with no fixed active file | Returns the same builder. |
 | `Sinks.stdout()` | Standard output, file descriptor 1 | Flushes after every batch. |
 | `Sinks.stream(OutputStream)` | Any stream | Flushes after every batch. `close` flushes but does not close the stream. |
 | `Sinks.all(Sink...)` | Every sink given, in order | For example the console and a file: `Sinks.all(Sinks.stdout(), Sinks.file(path))`. |
@@ -134,33 +142,99 @@ A line logged after `stop()` has returned is discarded. The call returns, it nev
 
 ```properties
 inkwell.sink=file:logs/application.log
-inkwell.file.maxBytes=104857600
-inkwell.file.roll=daily
+inkwell.file.pattern=archive/application.%d{yyyy-MM-dd}.%i.log.gz
+inkwell.file.maxBytes=100MB
 inkwell.file.maxFiles=30
-inkwell.file.maxTotalBytes=5368709120
+inkwell.file.maxTotalBytes=5GB
 inkwell.file.maxAgeDays=14
 ```
 
 ```java
 Sinks.rollingFile(Path.of("logs/application.log"))
+        .pattern("archive/application.%d{yyyy-MM-dd}.%i.log.gz")
         .maxBytes(100L << 20)
-        .roll(RollPeriod.DAILY)
         .maxFiles(30)
         .maxTotalBytes(5L << 30)
         .maxAgeDays(14)
         .build();
 ```
 
-With a `file:` sink, setting any `inkwell.file.*` key above turns rolling on. With none set, the file sink behaves as in 0.1.0.
+With a `file:` sink, setting any `inkwell.file.*` key turns rolling on. With none set, the file sink behaves as in 0.1.0.
 
-- **The active file keeps its name.** A finished file is renamed to `application.2026-12-07.1.log`: the period it was written in, then an index that counts up within that period. An hourly roll adds the hour, `application.2026-12-07-13.1.log`.
-- **A line is never split across two files.** The file is rolled before a batch that would pass `maxBytes`, so a file can be smaller than the limit by up to one batch. One batch larger than `maxBytes` is written whole into an empty file.
-- **Time is checked when a batch is written.** A process that logs nothing does not roll, and a line stamped just before midnight can land in the next day's file.
-- **Retention runs after each roll** and deletes the oldest finished files until every limit holds. Only files that match the sink's own naming pattern are deleted.
-- **A retention limit needs `maxBytes` or a roll period.** `build()` rejects it otherwise, because no file would ever be finished.
-- **One process per file.** The sink locks the active file and refuses to start when another process holds it.
-- **A failed rename does not stop the output.** The sink keeps writing to the active file, reports the failure once on standard error, and tries again before each later batch.
-- **Not built yet:** compression of finished files, and a second write attempt after a full disk. See the [design](design/file-rotation.md).
+#### The file name pattern
+
+| In the pattern | Meaning |
+|---|---|
+| `%d{yyyy-MM-dd}` | The date of the file, as a `java.time` `DateTimeFormatter` pattern. A bare `%d` is `yyyy-MM-dd`. |
+| `%d{yyyy-MM-dd, UTC}` | The same in a named time zone. An unknown zone is rejected. |
+| `%d{yyyy/MM, aux}` | A second date that only names folders. Exactly one `%d` is not `aux`. |
+| `%i` | An index that starts at 1 and counts up within one date. `%03i` pads it with zeros. |
+| `/` | A folder. Missing folders are created. |
+| An ending of `.gz`, `.zip`, `.deflate`, `.bz2`, `.xz` or `.zst` | Finished files are compressed in that format. |
+
+- **The roll period is the smallest unit in the `%d`**: second, minute, hour, day, week, month or year. `%d{yyyy-MM-dd_HH}` rolls every hour, `%d{yyyy-MM}` every month.
+- **Without a pattern** the finished files are named `application.2026-12-07.1.log` next to the active file, and `inkwell.file.roll` (`hourly`, `daily` or `none`) decides whether time rolls the file. `roll` can not be combined with a pattern.
+- **A pattern with `%i` and no `%d`** rolls by size only.
+- **`%i` is required** with `maxBytes`, `rollOnStart` or `cron`, because a file can then be finished more than once per period.
+- **A relative pattern** is resolved against the folder of the active file, or against the working directory when there is no active file.
+- **Date letters that can not name a period**, such as the time zone or the am/pm marker, are rejected.
+
+#### When a file is rolled
+
+| Setting | Property | Rolls when |
+|---|---|---|
+| `maxBytes(long)` | `inkwell.file.maxBytes` | The next batch would pass this size. Bytes, or a number with `KB`, `MB` or `GB` |
+| the `%d` in the pattern, or `roll(RollPeriod)` | `inkwell.file.pattern`, `inkwell.file.roll` | The period changed |
+| `cron(String)` | `inkwell.file.cron` | A fire time of the expression has passed since the file was opened |
+| `rollOnStart(true)` | `inkwell.file.rollOnStart` | The sink opens and the active file holds bytes |
+
+- **A line is never split across two files.** One batch larger than `maxBytes` is written whole into an empty file. An empty file is never rolled.
+- **Time is checked when a batch is written**, as in Logback. A process that logs nothing does not roll, and a line stamped just before midnight can land in the next day's file.
+- **Cron** uses the Quartz field order `second minute hour day-of-month month day-of-week [year]`, with `*`, `?`, lists, ranges, steps and the names `JAN`-`DEC` and `SUN`-`SAT`. `L`, `W` and `#` are rejected. With cron set, the `%d` no longer rolls the file and shows the time the file was opened. Cron needs an active file.
+
+#### Compression
+
+- **Formats:** `.gz`, `.zip` and `.deflate` need nothing extra. `.bz2`, `.xz` and `.zst` need Apache commons-compress on the classpath, with `org.tukaani:xz` for xz and `com.github.luben:zstd-jni` for zstd. A missing library is rejected at start with a message that names it.
+- **`compress(Compression)` or `inkwell.file.compress`** (`gzip`, `zip`, `deflate`, `bzip2`, `xz`, `zstd`, `none`) adds the ending to a pattern that has none.
+- **It runs on its own low-priority thread**, so a roll never waits for it. `stop()` waits for the queue to finish.
+- **A crash loses nothing.** The file is compressed into a `.tmp`, renamed, and only then is the plain file deleted. The next start removes a leftover `.tmp` and compresses the plain file again.
+
+#### Retention
+
+| Setting | Property | Meaning |
+|---|---|---|
+| `maxFiles(int)` | `inkwell.file.maxFiles` | Keep at most this many finished files |
+| `maxTotalBytes(long)` | `inkwell.file.maxTotalBytes` | Finished files plus the current file stay under this size |
+| `maxAgeDays(int)` | `inkwell.file.maxAgeDays` | Delete finished files last modified more than this many days ago |
+| `cleanOnStart(true)` | `inkwell.file.cleanOnStart` | Also apply the limits when the sink opens |
+
+- **Retention runs after each roll** and deletes the oldest finished files, by last-modified time, until every limit holds.
+- **Only files that match the pattern are deleted**, in every folder the pattern can produce. A folder the pattern created is removed when it becomes empty.
+- **A limit needs something that rolls**: `maxBytes`, a period, cron or `rollOnStart`.
+
+#### Without an active file
+
+```properties
+inkwell.sink=rolling:logs/application.%d{yyyy-MM-dd}.log
+```
+
+`Sinks.rollingPattern(String)` and the `rolling:` sink write straight into the pattern's name for the current period. Nothing is renamed: at a period change the sink closes the file and opens the next. With `maxBytes` the pattern needs `%i`, and a restart continues in the highest index of the current period. Cron and `rollOnStart` are not available in this mode.
+
+#### Several processes on one file
+
+```properties
+inkwell.sink=rolling:logs/application.%d{yyyy-MM-dd}.log
+inkwell.file.shared=true
+```
+
+`shared(true)` lets several processes write the same files, as Logback's prudent mode does. Each batch is written under a file lock. It needs a pattern sink with a `%d`, and can not be combined with `maxBytes`, compression, cron or `rollOnStart`. Each process still needs its own ring file. Without `shared`, the sink locks its file and refuses to start when another process holds it.
+
+#### Failures
+
+- **A failed rename does not stop the output.** The sink keeps writing to the active file, reports the failure once on standard error, and tries again before each later batch. A finished file is never overwritten: an existing target counts as a failed rename.
+- **The pattern's folder must be on the same volume as the active file.** The rename is atomic and there is no copy fallback.
+- **A failed compression** is reported once and the file stays uncompressed.
+- **Not built:** a second write attempt after a full disk. A full disk still stops the output.
 
 A sink is called by the drainer thread only, one batch at a time. To write your own, implement `inkwell.Sink`:
 

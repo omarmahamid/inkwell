@@ -24,8 +24,8 @@ None known. Two hangs listed here earlier are fixed and covered by tests:
 
 | Feature | Notes |
 |---|---|
-| Compression of finished log files | Rolling and retention are built, see [Rolling files](configuration.md#rolling-files). Compression is [designed for 0.2.0](design/file-rotation.md) |
 | A second write attempt after a full disk | A full disk still stops the output, as in 0.1.0. [Designed for 0.2.0](design/file-rotation.md) |
+| Finished log files on another volume | A roll renames the file, and there is no copy fallback. See [Rolling files](configuration.md#rolling-files) |
 | Reconfiguration at runtime | Configuration and levels are read once, at first use. [Level changes are designed for 0.2.0](design/runtime-levels.md) |
 | A Spring Boot `LoggingSystem` | `logging.level.*` and the other `logging.*` properties do not reach Inkwell |
 | JSON output | Text lines only |
@@ -51,7 +51,7 @@ None known. Two hangs listed here earlier are fixed and covered by tests:
 
 In progress for 0.2.0, each with a [design](design/index.md):
 
-1. Compression of finished log files. Rolling and retention are built.
+1. File rotation and retention: built, see [Rolling files](configuration.md#rolling-files).
 2. An overload policy: drop or bounded wait when the ring is full.
 3. Level changes at runtime.
 

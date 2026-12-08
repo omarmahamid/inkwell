@@ -1,6 +1,14 @@
 # File rotation and retention
 
-Status: rolling and retention (sections 6 and 7) are built and tested. Compression (section 8) and the second write attempt after a full disk (section 10) are not built yet.
+Status: built and tested, except the second write attempt after a full disk (section 10).
+
+The build went further than this design, to match what Logback and Log4j2 offer. [Rolling files](../configuration.md#rolling-files) describes what exists. The differences from the text below:
+
+- **File names** come from a pattern with `%d{...}`, `%i` and folders. The naming of section 6.2 is the default pattern.
+- **The roll period** is any unit from a second to a year, taken from the pattern, or a cron expression. A roll at startup is an option.
+- **Compression** is chosen by the pattern's ending and covers gzip, zip, deflate, bzip2, xz and zstd. `inkwell.file.compress` adds the ending.
+- **Retention** orders and ages finished files by last-modified time, not by the date in the name, and can also run at startup.
+- **A sink with no active file** writes straight into pattern names, and can be shared by several processes. Section 10 said two processes are not supported.
 
 ## 1. The problem
 

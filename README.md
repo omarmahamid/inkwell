@@ -275,7 +275,7 @@ Version 0.2.0 is being built on `main`.
 
 | Feature | State |
 |---|---|
-| File rotation and retention | Rolling by size and time and retention are built, see [Rolling files](docs/configuration.md#rolling-files). Compression is [designed](docs/design/file-rotation.md), not built |
+| File rotation and retention | Built: name patterns, size, period and cron rolls, compression, retention and shared files. See [Rolling files](docs/configuration.md#rolling-files) |
 | Overload policy: drop or bounded wait when the ring is full | [Designed](docs/design/overload-policy.md), not built |
 | Level changes at runtime | [Designed](docs/design/runtime-levels.md), not built |
 | JSON output | Planned, no design yet |

@@ -1,6 +1,6 @@
 # Designs for 0.2.0
 
-Three gaps of 0.1.0, one design each. Rolling and retention from the first design are built. Nothing else here is built yet.
+Three gaps of 0.1.0, one design each. The first design is built. The other two are not.
 
 | Design | The gap it closes |
 |---|---|
