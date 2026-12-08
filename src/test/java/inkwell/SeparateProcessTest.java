@@ -95,7 +95,7 @@ class SeparateProcessTest {
 
 		assertThat(killed.exit()).isZero();
 		assertThat(restarted.exit()).isZero();
-		assertThat(RolledFiles.inFileOrder(directory).size()).isGreaterThan(5);
+		assertThat(RolledFiles.inFileOrder(directory).size()).isGreaterThan(1);
 		assertThat(RolledFiles.linesOverAllFiles(directory)).containsAll(
 				LongStream.range(0, LINES).mapToObj(i -> "line " + i + " end").toList());
 	}

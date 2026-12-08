@@ -2,237 +2,97 @@ package inkwell;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.ByteBuffer;
-import java.nio.channels.FileChannel;
-import java.nio.channels.OverlappingFileLockException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
-import java.time.Instant;
 import java.time.InstantSource;
-import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.regex.Pattern;
+import java.util.Locale;
 
 public final class RollingFileSink implements Sink {
 
-	private static final long UNLIMITED_BYTES = Long.MAX_VALUE;
+	private final Sink mode;
 
-	private static final int UNLIMITED_COUNT = Integer.MAX_VALUE;
+	private final FinishedFileKeeper keeper;
 
-	private final Path active;
-
-	private final Path directory;
-
-	private final Pattern finishedName;
-
-	private final String base;
-
-	private final String extension;
-
-	private final long maxBytes;
-
-	private final RollPeriod roll;
-
-	private final int maxFiles;
-
-	private final long maxTotalBytes;
-
-	private final int maxAgeDays;
-
-	private final InstantSource time;
-
-	private final ZoneId zone;
-
-	private FileChannel channel;
-
-	private long bytesInFile;
-
-	private String openPeriod;
-
-	private boolean renameFailureReported;
-
-	private boolean retentionFailureReported;
-
-	private RollingFileSink(Builder builder) throws IOException {
-		this.active = builder.file.toAbsolutePath();
-		this.directory = this.active.getParent();
-		var name = this.active.getFileName().toString();
-		var dot = name.lastIndexOf('.');
-		this.base = dot > 0 ? name.substring(0, dot) : name;
-		this.extension = dot > 0 ? name.substring(dot) : "";
-		this.finishedName = Pattern.compile(Pattern.quote(this.base) + "\\.(\\d{4}-\\d{2}-\\d{2}(?:-\\d{2})?)\\.(\\d{1,9})"
-				+ Pattern.quote(this.extension) + "(?:\\.gz)?");
-		this.maxBytes = builder.maxBytes;
-		this.roll = builder.roll;
-		this.maxFiles = builder.maxFiles;
-		this.maxTotalBytes = builder.maxTotalBytes;
-		this.maxAgeDays = builder.maxAgeDays;
-		this.time = builder.time;
-		this.zone = builder.zone;
-		openActiveFile();
+	private RollingFileSink(Sink mode, FinishedFileKeeper keeper) {
+		this.mode = mode;
+		this.keeper = keeper;
 	}
 
 	@Override
 	public void write(byte[] buffer, int length) throws IOException {
-		var currentPeriod = periodOf(this.time.instant());
-		if (this.bytesInFile == 0) {
-			if (currentPeriod.compareTo(this.openPeriod) > 0) {
-				this.openPeriod = currentPeriod;
-			}
-		} else if (exceedsMaxBytes(length) || movedPast(currentPeriod)) {
-			rollOver();
-		}
-		var view = ByteBuffer.wrap(buffer, 0, length);
-		while (view.hasRemaining()) {
-			this.channel.write(view);
-		}
-		this.bytesInFile += length;
+		this.mode.write(buffer, length);
 	}
 
 	@Override
 	public void close() throws IOException {
-		this.channel.close();
-	}
-
-	private String periodOf(Instant instant) {
-		return this.roll.label(instant, this.zone);
-	}
-
-	private boolean exceedsMaxBytes(int length) {
-		return this.maxBytes != UNLIMITED_BYTES && this.bytesInFile + length > this.maxBytes;
-	}
-
-	private boolean movedPast(String currentPeriod) {
-		return this.roll != RollPeriod.NONE && currentPeriod.compareTo(this.openPeriod) > 0;
-	}
-
-	private void openActiveFile() throws IOException {
-		var opened = FileChannel.open(this.active, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
 		try {
-			if (!lockedByThisSink(opened)) {
-				throw new IllegalStateException("The log file " + this.active + " is in use by another process");
-			}
-			this.bytesInFile = opened.size();
-			var reference = this.bytesInFile > 0 ? Files.getLastModifiedTime(this.active).toInstant() : this.time.instant();
-			this.openPeriod = periodOf(reference);
-			this.channel = opened;
-		} catch (IOException | RuntimeException e) {
-			opened.close();
-			throw e;
+			this.mode.close();
+		} finally {
+			this.keeper.close();
 		}
-	}
-
-	private static boolean lockedByThisSink(FileChannel opened) throws IOException {
-		try {
-			return opened.tryLock() != null;
-		} catch (OverlappingFileLockException e) {
-			return false;
-		}
-	}
-
-	private void rollOver() throws IOException {
-		try {
-			Files.move(this.active, nextFinishedFile(), StandardCopyOption.ATOMIC_MOVE);
-		} catch (IOException e) {
-			if (!this.renameFailureReported) {
-				this.renameFailureReported = true;
-				System.err.println("Inkwell could not roll the log file " + this.active + ", it keeps writing to it: " + e);
-			}
-			return;
-		}
-		this.channel.close();
-		openActiveFile();
-		applyRetention();
-	}
-
-	private Path nextFinishedFile() throws IOException {
-		var highest = 0;
-		for (var file : listFinishedFiles()) {
-			if (file.period().equals(this.openPeriod)) {
-				highest = Math.max(highest, file.index());
-			}
-		}
-		return this.directory.resolve(this.base + "." + this.openPeriod + "." + (highest + 1) + this.extension);
-	}
-
-	private List<FinishedFile> listFinishedFiles() throws IOException {
-		var finished = new ArrayList<FinishedFile>();
-		try (var names = Files.newDirectoryStream(this.directory)) {
-			for (var path : names) {
-				var matcher = this.finishedName.matcher(path.getFileName().toString());
-				if (matcher.matches()) {
-					finished.add(new FinishedFile(path, matcher.group(1), Integer.parseInt(matcher.group(2)), Files.size(path)));
-				}
-			}
-		}
-		finished.sort(Comparator.comparing(FinishedFile::period).thenComparingInt(FinishedFile::index));
-		return finished;
-	}
-
-	private void applyRetention() {
-		try {
-			deleteWhatRetentionRejects(listFinishedFiles());
-		} catch (IOException e) {
-			if (!this.retentionFailureReported) {
-				this.retentionFailureReported = true;
-				System.err.println("Inkwell could not apply retention to the log files of " + this.active + ": " + e);
-			}
-		}
-	}
-
-	private void deleteWhatRetentionRejects(List<FinishedFile> oldestFirst) throws IOException {
-		var today = LocalDate.ofInstant(this.time.instant(), this.zone);
-		var count = oldestFirst.size();
-		var totalBytes = this.bytesInFile;
-		for (var file : oldestFirst) {
-			totalBytes += file.bytes();
-		}
-		for (var file : oldestFirst) {
-			if (count <= this.maxFiles && totalBytes <= this.maxTotalBytes && !isTooOld(file, today)) {
-				return;
-			}
-			Files.deleteIfExists(file.path());
-			count--;
-			totalBytes -= file.bytes();
-		}
-	}
-
-	private boolean isTooOld(FinishedFile file, LocalDate today) {
-		return ChronoUnit.DAYS.between(LocalDate.parse(file.period().substring(0, 10)), today) > this.maxAgeDays;
-	}
-
-	private record FinishedFile(Path path, String period, int index, long bytes) {
 	}
 
 	public static final class Builder {
 
-		private final Path file;
+		private final Path activeFile;
 
-		private long maxBytes = UNLIMITED_BYTES;
+		private String pattern;
 
-		private RollPeriod roll = RollPeriod.NONE;
+		private long maxBytes = Retention.UNLIMITED_BYTES;
 
-		private int maxFiles = UNLIMITED_COUNT;
+		private RollPeriod roll;
 
-		private long maxTotalBytes = UNLIMITED_BYTES;
+		private String cron;
 
-		private int maxAgeDays = UNLIMITED_COUNT;
+		private boolean rollOnStart;
+
+		private boolean cleanOnStart;
+
+		private boolean shared;
+
+		private Compression compression;
+
+		private int maxFiles = Retention.UNLIMITED_COUNT;
+
+		private long maxTotalBytes = Retention.UNLIMITED_BYTES;
+
+		private int maxAgeDays = Retention.UNLIMITED_COUNT;
 
 		private InstantSource time = InstantSource.system();
 
 		private ZoneId zone = ZoneId.systemDefault();
 
-		Builder(Path file) {
+		private ClassLoader classpath = RollingFileSink.class.getClassLoader();
+
+		private Builder(Path activeFile, String pattern) {
+			this.activeFile = activeFile;
+			this.pattern = pattern;
+		}
+
+		static Builder forActiveFile(Path file) {
 			if (file == null) {
 				throw new IllegalArgumentException("The log file can not be null");
 			}
-			this.file = file;
+			return new Builder(file, null);
+		}
+
+		static Builder forPattern(String pattern) {
+			if (pattern == null || pattern.isBlank()) {
+				throw new IllegalArgumentException("The file name pattern can not be empty");
+			}
+			return new Builder(null, pattern);
+		}
+
+		public Builder pattern(String pattern) {
+			if (pattern == null || pattern.isBlank()) {
+				throw new IllegalArgumentException("The file name pattern can not be empty");
+			}
+			if (this.pattern != null) {
+				throw new IllegalArgumentException("The file name pattern is already set to " + this.pattern + ", got " + pattern);
+			}
+			this.pattern = pattern;
+			return this;
 		}
 
 		public Builder maxBytes(long maxBytes) {
@@ -248,6 +108,35 @@ public final class RollingFileSink implements Sink {
 				throw new IllegalArgumentException("The roll period can not be null");
 			}
 			this.roll = roll;
+			return this;
+		}
+
+		public Builder cron(String cron) {
+			CronExpression.parse(cron);
+			this.cron = cron;
+			return this;
+		}
+
+		public Builder rollOnStart(boolean rollOnStart) {
+			this.rollOnStart = rollOnStart;
+			return this;
+		}
+
+		public Builder cleanOnStart(boolean cleanOnStart) {
+			this.cleanOnStart = cleanOnStart;
+			return this;
+		}
+
+		public Builder shared(boolean shared) {
+			this.shared = shared;
+			return this;
+		}
+
+		public Builder compress(Compression compression) {
+			if (compression == null) {
+				throw new IllegalArgumentException("The compression can not be null");
+			}
+			this.compression = compression;
 			return this;
 		}
 
@@ -287,16 +176,66 @@ public final class RollingFileSink implements Sink {
 			return this;
 		}
 
+		Builder classpath(ClassLoader classpath) {
+			this.classpath = classpath;
+			return this;
+		}
+
 		public Sink build() {
-			var limitsRetention = this.maxFiles != UNLIMITED_COUNT || this.maxTotalBytes != UNLIMITED_BYTES || this.maxAgeDays != UNLIMITED_COUNT;
-			if (limitsRetention && this.maxBytes == UNLIMITED_BYTES && this.roll == RollPeriod.NONE) {
-				throw new IllegalArgumentException("A retention limit needs maxBytes or a roll period, otherwise no file is ever finished");
-			}
+			var direct = this.activeFile == null;
+			var explicit = this.pattern != null;
+			var rules = new RollingRules(direct, explicit, this.roll, this.cron, this.rollOnStart, this.cleanOnStart, this.shared,
+					this.maxBytes, this.maxFiles, this.maxTotalBytes, this.maxAgeDays);
+			rules.checkModeSettings();
+			var parsed = FileNamePattern.parse(explicit ? this.pattern : defaultPattern(), this.zone, Locale.getDefault());
+			var pattern = rules.withCompression(parsed, this.compression);
+			pattern.compression().requireLibraries(this.classpath);
+			rules.checkAgainst(pattern);
+			return assemble(pattern, rules);
+		}
+
+		private String defaultPattern() {
+			var name = this.activeFile.getFileName().toString();
+			var dot = name.lastIndexOf('.');
+			var base = dot > 0 ? name.substring(0, dot) : name;
+			var extension = dot > 0 ? name.substring(dot) : "";
+			var roll = this.roll == null ? RollPeriod.NONE : this.roll;
+			return base + ".%d{" + roll.datePattern() + "}.%i" + extension;
+		}
+
+		private Sink assemble(FileNamePattern pattern, RollingRules rules) {
+			var direct = this.activeFile == null;
+			var base = direct ? Path.of("").toAbsolutePath() : this.activeFile.toAbsolutePath().getParent();
+			var finished = new FinishedFiles(pattern, base.resolve(pattern.root()));
+			var retention = new Retention(finished, this.maxFiles, this.maxTotalBytes, this.maxAgeDays, this.time);
+			var compressor = pattern.compression() == Compression.NONE ? null : new Compressor(pattern.compression());
+			var keeper = new FinishedFileKeeper(finished, retention, compressor);
+			var setup = new RollSetup(finished.root(), pattern, finished, keeper, triggers(pattern, rules), this.time);
 			try {
-				return new RollingFileSink(this);
+				var mode = direct
+						? new DirectRoller(setup, this.shared, this.cleanOnStart)
+						: new ActiveFileRoller(setup, this.activeFile.toAbsolutePath(), this.cron != null, this.rollOnStart, this.cleanOnStart);
+				return new RollingFileSink(mode, keeper);
 			} catch (IOException e) {
-				throw new UncheckedIOException("Cannot open the log file " + this.file, e);
+				keeper.close();
+				throw new UncheckedIOException("Cannot open the log file " + (direct ? pattern.root() + "..." : this.activeFile), e);
+			} catch (RuntimeException e) {
+				keeper.close();
+				throw e;
 			}
+		}
+
+		private RollTrigger[] triggers(FileNamePattern pattern, RollingRules rules) {
+			var triggers = new ArrayList<RollTrigger>();
+			if (this.maxBytes != Retention.UNLIMITED_BYTES) {
+				triggers.add(new SizeTrigger(this.maxBytes));
+			}
+			if (this.activeFile != null && this.cron != null) {
+				triggers.add(new CronTrigger(CronExpression.parse(this.cron), this.zone));
+			} else if (this.activeFile != null && rules.rollsByPeriod(pattern)) {
+				triggers.add(new PeriodTrigger(pattern));
+			}
+			return triggers.toArray(new RollTrigger[0]);
 		}
 
 	}

@@ -13,7 +13,7 @@ import java.util.stream.Stream;
 
 final class RolledFiles {
 
-	private static final Pattern FINISHED = Pattern.compile("application\\.(\\d{4}-\\d{2}-\\d{2}(?:-\\d{2})?)\\.(\\d+)\\.log");
+	private static final Pattern FINISHED = Pattern.compile("application\\.(\\d{4}-\\d{2}-\\d{2}(?:-\\d{2})?)\\.(\\d+)\\.log(?:\\.(?:gz|zip|deflate|bz2|xz|zst))?");
 
 	private RolledFiles() {
 	}
@@ -39,7 +39,21 @@ final class RolledFiles {
 		return files;
 	}
 
+	static List<String> relativeFiles(Path directory) {
+		try (Stream<Path> files = Files.walk(directory)) {
+			return files.filter(Files::isRegularFile)
+					.map(file -> directory.relativize(file).toString().replace('\\', '/'))
+					.sorted()
+					.toList();
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
 	static String content(Path file) {
+		if (Decompressed.isCompressed(file.getFileName().toString())) {
+			return Decompressed.text(file);
+		}
 		try {
 			return Files.readString(file, StandardCharsets.UTF_8);
 		} catch (IOException e) {
