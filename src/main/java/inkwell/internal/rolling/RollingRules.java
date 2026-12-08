@@ -1,13 +1,14 @@
-package inkwell;
+package inkwell.internal.rolling;
 
+import inkwell.RollPeriod;
 import inkwell.internal.rolling.compress.CompressionFormat;
 import inkwell.internal.rolling.pattern.FileNamePattern;
 import inkwell.internal.rolling.retention.Retention;
 
-record RollingRules(boolean direct, boolean explicitPattern, RollPeriod roll, String cron, boolean rollOnStart,
+public record RollingRules(boolean direct, boolean explicitPattern, RollPeriod roll, String cron, boolean rollOnStart,
 		boolean cleanOnStart, boolean shared, long maxBytes, int maxFiles, long maxTotalBytes, int maxAgeDays) {
 
-	void checkModeSettings() {
+	public void checkModeSettings() {
 		if (this.roll != null && this.explicitPattern) {
 			throw new IllegalArgumentException("roll can not be combined with a file name pattern, the roll period is the smallest unit of the %d in the pattern");
 		}
@@ -25,7 +26,7 @@ record RollingRules(boolean direct, boolean explicitPattern, RollPeriod roll, St
 		}
 	}
 
-	FileNamePattern withCompression(FileNamePattern pattern, CompressionFormat requested) {
+	public FileNamePattern withCompression(FileNamePattern pattern, CompressionFormat requested) {
 		if (requested == null) {
 			return pattern;
 		}
@@ -35,7 +36,7 @@ record RollingRules(boolean direct, boolean explicitPattern, RollPeriod roll, St
 		return pattern.compression() == requested ? pattern : pattern.withCompression(requested);
 	}
 
-	void checkAgainst(FileNamePattern pattern) {
+	public void checkAgainst(FileNamePattern pattern) {
 		checkIndex(pattern);
 		checkShared(pattern);
 		var limitsRetention = this.maxFiles != Retention.UNLIMITED_COUNT || this.maxTotalBytes != Retention.UNLIMITED_BYTES
@@ -49,7 +50,7 @@ record RollingRules(boolean direct, boolean explicitPattern, RollPeriod roll, St
 		}
 	}
 
-	boolean rollsByPeriod(FileNamePattern pattern) {
+	public boolean rollsByPeriod(FileNamePattern pattern) {
 		if (this.direct || this.explicitPattern) {
 			return pattern.hasPeriod() && this.cron == null;
 		}

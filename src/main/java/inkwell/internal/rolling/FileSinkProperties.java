@@ -1,5 +1,9 @@
-package inkwell;
+package inkwell.internal.rolling;
 
+import inkwell.RollPeriod;
+import inkwell.RollingFileSink;
+import inkwell.Sink;
+import inkwell.Sinks;
 import inkwell.internal.rolling.compress.CompressionFormat;
 import java.nio.file.Path;
 import java.util.List;
@@ -7,7 +11,7 @@ import java.util.Locale;
 import java.util.Properties;
 import java.util.regex.Pattern;
 
-final class FileSinkProperties {
+public final class FileSinkProperties {
 
 	private static final String MAX_BYTES_KEY = "inkwell.file.maxBytes";
 
@@ -39,15 +43,15 @@ final class FileSinkProperties {
 	private FileSinkProperties() {
 	}
 
-	static boolean hasAnyKey(Properties properties) {
+	public static boolean hasAnyKey(Properties properties) {
 		return KEYS.stream().anyMatch(key -> properties.getProperty(key) != null);
 	}
 
-	static Sink activeFile(Path file, Properties properties) {
+	public static Sink activeFile(Path file, Properties properties) {
 		return build(Sinks.rollingFile(file), properties, file.toString());
 	}
 
-	static Sink pattern(String pattern, Properties properties) {
+	public static Sink pattern(String pattern, Properties properties) {
 		if (properties.getProperty(PATTERN_KEY) != null) {
 			throw new IllegalArgumentException(PATTERN_KEY + " can not be combined with the sink rolling:" + pattern + ", which holds its own pattern");
 		}
@@ -97,7 +101,7 @@ final class FileSinkProperties {
 		}
 	}
 
-	static long sizeOf(String key, String value) {
+	public static long sizeOf(String key, String value) {
 		var matcher = SIZE.matcher(value.trim());
 		if (!matcher.matches()) {
 			throw new IllegalArgumentException(key + " must be a number of bytes or a number followed by KB, MB or GB, got " + value);

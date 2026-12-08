@@ -1,16 +1,16 @@
-package inkwell;
+package inkwell.internal.rolling;
 
 import inkwell.internal.rolling.cron.CronExpression;
 import java.time.Instant;
 import java.time.ZoneId;
 
-final class CronTrigger extends TimeTrigger {
+public final class CronTrigger extends TimeTrigger {
 
 	private final CronExpression cron;
 
 	private final ZoneId zone;
 
-	CronTrigger(CronExpression cron, ZoneId zone) {
+	public CronTrigger(CronExpression cron, ZoneId zone) {
 		this.cron = cron;
 		this.zone = zone;
 	}

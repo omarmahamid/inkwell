@@ -1,5 +1,6 @@
-package inkwell;
+package inkwell.internal.rolling;
 
+import inkwell.Sink;
 import inkwell.internal.rolling.compress.OnceReporter;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
@@ -7,7 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
-final class ActiveFileRoller implements Sink {
+public final class ActiveFileRoller implements Sink {
 
 	private final RollSetup setup;
 
@@ -19,7 +20,7 @@ final class ActiveFileRoller implements Sink {
 
 	private OpenLog log;
 
-	ActiveFileRoller(RollSetup setup, Path activeFile, boolean namedByOpeningInstant, boolean rollOnStart, boolean cleanOnStart) throws IOException {
+	public ActiveFileRoller(RollSetup setup, Path activeFile, boolean namedByOpeningInstant, boolean rollOnStart, boolean cleanOnStart) throws IOException {
 		this.setup = setup;
 		this.activeFile = activeFile;
 		this.namedByOpeningInstant = namedByOpeningInstant;

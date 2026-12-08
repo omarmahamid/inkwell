@@ -1,8 +1,8 @@
-package inkwell;
+package inkwell.internal.rolling;
 
 import java.time.Instant;
 
-interface RollTrigger {
+public interface RollTrigger {
 
 	boolean isDue(OpenLog file, int incomingBytes, Instant now);
 

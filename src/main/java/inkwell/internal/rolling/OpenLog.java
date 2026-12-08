@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.rolling;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;

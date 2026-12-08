@@ -1,6 +1,7 @@
 package inkwell;
 
 import inkwell.internal.engine.EngineSettings;
+import inkwell.internal.rolling.FileSinkProperties;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashMap;

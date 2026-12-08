@@ -3,6 +3,7 @@ package inkwell;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import inkwell.internal.rolling.FileSinkProperties;
 import inkwell.testsupport.RolledFiles;
 import inkwell.testsupport.TestWrites;
 import java.io.IOException;

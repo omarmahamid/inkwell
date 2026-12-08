@@ -1,12 +1,12 @@
-package inkwell;
+package inkwell.internal.rolling;
 
 import java.time.Instant;
 
-final class SizeTrigger implements RollTrigger {
+public final class SizeTrigger implements RollTrigger {
 
 	private final long maxBytes;
 
-	SizeTrigger(long maxBytes) {
+	public SizeTrigger(long maxBytes) {
 		this.maxBytes = maxBytes;
 	}
 

@@ -1,10 +1,11 @@
-package inkwell;
+package inkwell.internal.rolling;
 
+import inkwell.Sink;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
 
-final class DirectRoller implements Sink {
+public final class DirectRoller implements Sink {
 
 	private final RollSetup setup;
 
@@ -14,7 +15,7 @@ final class DirectRoller implements Sink {
 
 	private Instant period;
 
-	DirectRoller(RollSetup setup, boolean shared, boolean cleanOnStart) throws IOException {
+	public DirectRoller(RollSetup setup, boolean shared, boolean cleanOnStart) throws IOException {
 		this.setup = setup;
 		this.shared = shared;
 		var now = setup.time().instant();

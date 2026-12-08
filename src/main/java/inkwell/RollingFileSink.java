@@ -1,5 +1,13 @@
 package inkwell;
 
+import inkwell.internal.rolling.ActiveFileRoller;
+import inkwell.internal.rolling.CronTrigger;
+import inkwell.internal.rolling.DirectRoller;
+import inkwell.internal.rolling.PeriodTrigger;
+import inkwell.internal.rolling.RollSetup;
+import inkwell.internal.rolling.RollTrigger;
+import inkwell.internal.rolling.RollingRules;
+import inkwell.internal.rolling.SizeTrigger;
 import inkwell.internal.rolling.compress.CompressionFormat;
 import inkwell.internal.rolling.compress.Compressor;
 import inkwell.internal.rolling.cron.CronExpression;

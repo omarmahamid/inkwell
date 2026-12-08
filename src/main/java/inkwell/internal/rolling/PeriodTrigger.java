@@ -1,13 +1,13 @@
-package inkwell;
+package inkwell.internal.rolling;
 
 import inkwell.internal.rolling.pattern.FileNamePattern;
 import java.time.Instant;
 
-final class PeriodTrigger extends TimeTrigger {
+public final class PeriodTrigger extends TimeTrigger {
 
 	private final FileNamePattern pattern;
 
-	PeriodTrigger(FileNamePattern pattern) {
+	public PeriodTrigger(FileNamePattern pattern) {
 		this.pattern = pattern;
 	}
 
