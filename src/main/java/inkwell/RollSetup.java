@@ -1,5 +1,6 @@
 package inkwell;
 
+import inkwell.internal.rolling.pattern.FileNamePattern;
 import java.nio.file.Path;
 import java.time.InstantSource;
 

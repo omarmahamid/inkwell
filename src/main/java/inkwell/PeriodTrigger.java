@@ -1,5 +1,6 @@
 package inkwell;
 
+import inkwell.internal.rolling.pattern.FileNamePattern;
 import java.time.Instant;
 
 final class PeriodTrigger extends TimeTrigger {

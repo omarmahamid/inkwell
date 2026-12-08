@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.rolling.pattern;
 
 import java.time.Instant;
 import java.time.ZoneId;

@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.rolling.pattern;
 
 import inkwell.internal.rolling.compress.CompressionFormat;
 import java.io.File;
@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-final class FileNamePattern {
+public final class FileNamePattern {
 
 	private static final Pattern TOKEN_START = Pattern.compile("%(?:d|(?:0\\d+)?i)");
 
@@ -49,7 +49,7 @@ final class FileNamePattern {
 		this.finishedRegex = regexOf(null);
 	}
 
-	static FileNamePattern parse(String text, ZoneId zone, Locale locale) {
+	public static FileNamePattern parse(String text, ZoneId zone, Locale locale) {
 		if (text == null || text.isBlank()) {
 			throw new IllegalArgumentException("The file name pattern can not be empty");
 		}
@@ -67,39 +67,39 @@ final class FileNamePattern {
 		return new FileNamePattern(text, withoutEnding.substring(0, rootEnd + 1), tokens, compression, WeekFields.of(locale));
 	}
 
-	FileNamePattern withCompression(CompressionFormat wanted) {
+	public FileNamePattern withCompression(CompressionFormat wanted) {
 		return new FileNamePattern(this.text, this.root, this.tokens, wanted, this.weekFields);
 	}
 
-	CompressionFormat compression() {
+	public CompressionFormat compression() {
 		return this.compression;
 	}
 
-	String root() {
+	public String root() {
 		return this.root;
 	}
 
-	int folderDepth() {
+	public int folderDepth() {
 		return this.folderDepth;
 	}
 
-	boolean hasPeriod() {
+	public boolean hasPeriod() {
 		return this.primary != null;
 	}
 
-	boolean hasIndex() {
+	public boolean hasIndex() {
 		return this.hasIndex;
 	}
 
-	Instant periodStart(Instant instant) {
+	public Instant periodStart(Instant instant) {
 		return this.primary == null ? instant : this.primary.unit().startOf(instant, this.primary.zone(), this.weekFields);
 	}
 
-	Instant nextPeriodStart(Instant instant) {
+	public Instant nextPeriodStart(Instant instant) {
 		return this.primary.unit().startOfNext(instant, this.primary.zone(), this.weekFields);
 	}
 
-	String plainName(Instant when, int index) {
+	public String plainName(Instant when, int index) {
 		var name = new StringBuilder();
 		for (var token : this.tokens) {
 			name.append(token.render(when, index));
@@ -115,11 +115,11 @@ final class FileNamePattern {
 		return this.finishedRegex;
 	}
 
-	Pattern sameDateRegex(Instant when) {
+	public Pattern sameDateRegex(Instant when) {
 		return regexOf(when);
 	}
 
-	Optional<FinishedName> match(String relativePath) {
+	public Optional<FinishedName> match(String relativePath) {
 		var matcher = this.finishedRegex.matcher(relativePath);
 		if (!matcher.matches()) {
 			return Optional.empty();
@@ -130,7 +130,7 @@ final class FileNamePattern {
 		return Optional.of(new FinishedName(key, index, ending != null));
 	}
 
-	boolean isTemporary(String relativePath) {
+	public boolean isTemporary(String relativePath) {
 		if (!relativePath.endsWith(".tmp")) {
 			return false;
 		}

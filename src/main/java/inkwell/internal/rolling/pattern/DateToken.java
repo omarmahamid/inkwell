@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.rolling.pattern;
 
 import java.time.DateTimeException;
 import java.time.Instant;

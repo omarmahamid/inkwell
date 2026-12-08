@@ -1,5 +1,7 @@
 package inkwell;
 
+import inkwell.internal.rolling.pattern.FileNamePattern;
+import inkwell.internal.rolling.pattern.FinishedName;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;

@@ -2,6 +2,8 @@ package inkwell;
 
 import inkwell.internal.rolling.compress.CompressionFormat;
 import inkwell.internal.rolling.compress.Compressor;
+import inkwell.internal.rolling.pattern.FileNamePattern;
+import inkwell.internal.rolling.pattern.RollPeriodDatePattern;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
@@ -202,7 +204,7 @@ public final class RollingFileSink implements Sink {
 			var base = dot > 0 ? name.substring(0, dot) : name;
 			var extension = dot > 0 ? name.substring(dot) : "";
 			var roll = this.roll == null ? RollPeriod.NONE : this.roll;
-			return base + ".%d{" + roll.datePattern() + "}.%i" + extension;
+			return base + ".%d{" + RollPeriodDatePattern.of(roll).datePattern() + "}.%i" + extension;
 		}
 
 		private Sink assemble(FileNamePattern pattern, RollingRules rules) {
