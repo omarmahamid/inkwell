@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.slf4j;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -2,6 +2,7 @@ package inkwell;
 
 import inkwell.internal.engine.Engine;
 import inkwell.internal.engine.InkwellMdcAdapter;
+import inkwell.internal.slf4j.LevelRules;
 import org.slf4j.IMarkerFactory;
 import org.slf4j.helpers.BasicMarkerFactory;
 import org.slf4j.spi.MDCAdapter;

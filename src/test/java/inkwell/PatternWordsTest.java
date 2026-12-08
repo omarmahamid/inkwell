@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import inkwell.internal.engine.Engine;
 import inkwell.internal.engine.InkwellMdcAdapter;
 import inkwell.internal.format.PatternLayout;
+import inkwell.internal.slf4j.LevelRules;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;

@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.slf4j;
 
 import inkwell.internal.engine.RecordWriter;
 import java.io.PrintWriter;
@@ -9,7 +9,7 @@ import org.slf4j.event.Level;
 import org.slf4j.helpers.LegacyAbstractLogger;
 import org.slf4j.helpers.MessageFormatter;
 
-final class InkwellLogger extends LegacyAbstractLogger {
+public final class InkwellLogger extends LegacyAbstractLogger {
 
 	private static final int TRACE = 0;
 
@@ -29,7 +29,7 @@ final class InkwellLogger extends LegacyAbstractLogger {
 
 	private final int threshold;
 
-	InkwellLogger(String name, RecordWriter writer, Level level) {
+	public InkwellLogger(String name, RecordWriter writer, Level level) {
 		this.name = name;
 		this.writer = writer;
 		this.nameBytes = name.getBytes(StandardCharsets.UTF_8);

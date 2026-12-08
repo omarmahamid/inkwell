@@ -1,24 +1,24 @@
-package inkwell;
+package inkwell.internal.slf4j;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import org.slf4j.event.Level;
 
-final class LevelRules {
+public final class LevelRules {
 
 	private final Optional<Level> root;
 
 	private final Map<String, Optional<Level>> byLogger;
 
-	LevelRules(Level root, Map<String, Level> byLogger) {
+	public LevelRules(Level root, Map<String, Level> byLogger) {
 		this.root = Optional.ofNullable(root);
 		var levels = new HashMap<String, Optional<Level>>();
 		byLogger.forEach((logger, level) -> levels.put(logger, Optional.ofNullable(level)));
 		this.byLogger = Map.copyOf(levels);
 	}
 
-	Level levelFor(String logger) {
+	public Level levelFor(String logger) {
 		var name = logger;
 		while (true) {
 			var level = this.byLogger.get(name);
