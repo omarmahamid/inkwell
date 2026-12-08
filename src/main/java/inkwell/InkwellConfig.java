@@ -1,5 +1,6 @@
 package inkwell;
 
+import inkwell.internal.engine.EngineSettings;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashMap;
@@ -166,6 +167,10 @@ public final class InkwellConfig {
 
 	boolean shutdownHook() {
 		return this.shutdownHook;
+	}
+
+	EngineSettings engineSettings() {
+		return new EngineSettings(this.ring, this.ringFile, this.stripes, this.stripeBytes, this.sink, this.pattern, this.orderingWindowNanos);
 	}
 
 	public static final class Builder {

@@ -3,6 +3,8 @@ package inkwell;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import inkwell.internal.engine.Engine;
+import inkwell.internal.engine.InkwellMdcAdapter;
 import inkwell.internal.format.PatternLayout;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -93,7 +95,7 @@ class PatternWordsTest {
 				.stripeBytes(65536)
 				.pattern(pattern)
 				.sink(Sinks.stream(this.output))
-				.build(), new InkwellMdcAdapter());
+				.build().engineSettings(), new InkwellMdcAdapter());
 		engine.start();
 		return new InkwellLoggerFactory(engine, levels);
 	}

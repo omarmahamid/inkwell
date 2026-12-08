@@ -1,5 +1,7 @@
 package inkwell;
 
+import inkwell.internal.engine.Engine;
+import inkwell.internal.engine.InkwellMdcAdapter;
 import org.slf4j.IMarkerFactory;
 import org.slf4j.helpers.BasicMarkerFactory;
 import org.slf4j.spi.MDCAdapter;
@@ -19,7 +21,7 @@ public final class InkwellServiceProvider implements SLF4JServiceProvider {
 
 	public InkwellServiceProvider() {
 		var config = Inkwell.config();
-		this.engine = new Engine(config, this.mdcAdapter);
+		this.engine = new Engine(config.engineSettings(), this.mdcAdapter);
 		this.loggerFactory = new InkwellLoggerFactory(this.engine, new LevelRules(config.level(), config.loggerLevels()));
 		this.shutdownHook = config.shutdownHook();
 	}

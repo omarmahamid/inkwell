@@ -1,5 +1,6 @@
 package inkwell;
 
+import inkwell.internal.engine.Engine;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.Logger;

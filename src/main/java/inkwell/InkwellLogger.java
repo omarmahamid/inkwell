@@ -1,5 +1,6 @@
 package inkwell;
 
+import inkwell.internal.engine.RecordWriter;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;

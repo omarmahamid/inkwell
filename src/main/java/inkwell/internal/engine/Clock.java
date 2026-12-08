@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.engine;
 
 final class Clock {
 

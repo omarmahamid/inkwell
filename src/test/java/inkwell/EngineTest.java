@@ -3,6 +3,8 @@ package inkwell;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import inkwell.internal.engine.Engine;
+import inkwell.internal.engine.InkwellMdcAdapter;
 import inkwell.internal.ring.RecordLayout;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -88,7 +90,7 @@ class EngineTest {
 				.pattern("%msg%n")
 				.sink(sink)
 				.build();
-		var engine = new Engine(config, new InkwellMdcAdapter());
+		var engine = new Engine(config.engineSettings(), new InkwellMdcAdapter());
 		engine.start();
 
 		assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
@@ -110,7 +112,7 @@ class EngineTest {
 				.stripeBytes(4096)
 				.sink(sink)
 				.build();
-		return new Engine(config, new InkwellMdcAdapter());
+		return new Engine(config.engineSettings(), new InkwellMdcAdapter());
 	}
 
 	private static final class FailingSink implements Sink {

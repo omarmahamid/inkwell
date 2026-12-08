@@ -1,5 +1,6 @@
-package inkwell;
+package inkwell.internal.engine;
 
+import inkwell.Sink;
 import inkwell.internal.ring.RecordLayout;
 import inkwell.internal.ring.Ring;
 import java.io.IOException;

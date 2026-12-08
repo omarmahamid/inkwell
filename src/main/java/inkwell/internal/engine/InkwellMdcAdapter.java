@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.engine;
 
 import inkwell.internal.format.ThreadContext;
 import java.util.ArrayDeque;
@@ -8,7 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.spi.MDCAdapter;
 
-final class InkwellMdcAdapter implements MDCAdapter {
+public final class InkwellMdcAdapter implements MDCAdapter {
 
 	private final ThreadLocal<ThreadContext> contexts = ThreadLocal.withInitial(() -> ThreadContext.of(Thread.currentThread()));
 

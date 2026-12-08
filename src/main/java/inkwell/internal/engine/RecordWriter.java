@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.engine;
 
 import inkwell.internal.format.MessageTemplate;
 import inkwell.internal.format.PatternLayout;
@@ -11,7 +11,7 @@ import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 
-final class RecordWriter {
+public final class RecordWriter {
 
 	private static final VarHandle INT_AT = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.nativeOrder());
 
@@ -43,7 +43,7 @@ final class RecordWriter {
 		this.largestRecord = (int) (ring.stripeBytes() / 2);
 	}
 
-	void write(int level, byte[] logger, String template, int argCount, Object first, Object second, Object[] rest) {
+	public void write(int level, byte[] logger, String template, int argCount, Object first, Object second, Object[] rest) {
 		var context = this.mdc.context();
 		var templateText = argCount > 0 ? compiled(template) : textOf(template);
 		var a = argCount > 0 ? normalized(rest != null ? rest[0] : first) : null;

@@ -1,5 +1,7 @@
-package inkwell;
+package inkwell.internal.engine;
 
+import inkwell.RingKind;
+import inkwell.Sink;
 import inkwell.internal.format.PatternLayout;
 import inkwell.internal.ring.Recovery;
 import inkwell.internal.ring.Ring;
@@ -7,7 +9,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-final class Engine {
+public final class Engine {
 
 	private final Ring ring;
 
@@ -21,16 +23,16 @@ final class Engine {
 
 	private final AtomicBoolean stopped = new AtomicBoolean();
 
-	Engine(InkwellConfig config, InkwellMdcAdapter mdc) {
+	public Engine(EngineSettings settings, InkwellMdcAdapter mdc) {
 		var clock = new Clock();
-		var layout = PatternLayout.compile(config.pattern());
-		this.ring = config.ring() == RingKind.MAPPED
-				? Ring.mapped(config.ringFile(), config.stripes(), config.stripeBytes())
-				: Ring.heap(config.stripes(), config.stripeBytes());
-		this.recovered = recoverPreviousRun(this.ring, config.sink());
+		var layout = PatternLayout.compile(settings.pattern());
+		this.ring = settings.ring() == RingKind.MAPPED
+				? Ring.mapped(settings.ringFile(), settings.stripes(), settings.stripeBytes())
+				: Ring.heap(settings.stripes(), settings.stripeBytes());
+		this.recovered = recoverPreviousRun(this.ring, settings.sink());
 		this.ring.writeFreshHeader();
 		this.writer = new RecordWriter(this.ring, clock, mdc, layout);
-		this.drainer = new Drainer(this.ring, clock, config.sink(), config.orderingWindowNanos());
+		this.drainer = new Drainer(this.ring, clock, settings.sink(), settings.orderingWindowNanos());
 		this.drainerThread = Thread.ofPlatform().name("inkwell-drainer").daemon(true).unstarted(this.drainer);
 	}
 
@@ -45,19 +47,19 @@ final class Engine {
 		}
 	}
 
-	void start() {
+	public void start() {
 		this.drainerThread.start();
 	}
 
-	long recovered() {
+	public long recovered() {
 		return this.recovered;
 	}
 
-	RecordWriter writer() {
+	public RecordWriter writer() {
 		return this.writer;
 	}
 
-	void stop() {
+	public void stop() {
 		if (!this.stopped.compareAndSet(false, true)) {
 			return;
 		}
