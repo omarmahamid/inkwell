@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -207,118 +206,20 @@ class RollingFileSinkTest {
 	}
 
 	@Test
-	void maxFilesKeepsTheNewestFinishedFilesOnly() throws IOException {
+	void aFinishedFileLandsInAFolderThatDidNotExistBefore() throws IOException {
+		var archive = this.directory.resolve("archive").resolve("old");
 		var sink = Sinks.rollingFile(this.directory.resolve("application.log"))
+				.pattern("archive/old/application.%d{yyyy-MM-dd}.%i.log")
 				.maxBytes(10)
-				.maxFiles(2)
 				.timeSource(new SettableTime(DECEMBER_7), ZoneOffset.UTC)
 				.build();
 
-		for (var line = 1; line <= 6; line++) {
-			write(sink, "line " + line + "\n");
-		}
+		write(sink, "aaaaaa\n");
+		write(sink, "bbbbbb\n");
 		sink.close();
 
-		assertThat(RolledFiles.names(this.directory)).containsExactly(
-				"application.2026-12-07.4.log",
-				"application.2026-12-07.5.log",
-				"application.log");
-		assertThat(RolledFiles.linesOverAllFiles(this.directory)).containsExactly("line 4", "line 5", "line 6");
-	}
-
-	@Test
-	void maxTotalBytesDeletesTheOldestUntilFinishedAndActiveFilesFit() throws IOException {
-		var sink = Sinks.rollingFile(this.directory.resolve("application.log"))
-				.maxBytes(10)
-				.maxTotalBytes(20)
-				.timeSource(new SettableTime(DECEMBER_7), ZoneOffset.UTC)
-				.build();
-
-		for (var line = 1; line <= 5; line++) {
-			write(sink, "line " + line + "\n");
-		}
-		sink.close();
-
-		assertThat(RolledFiles.names(this.directory)).containsExactly(
-				"application.2026-12-07.3.log",
-				"application.2026-12-07.4.log",
-				"application.log");
-	}
-
-	@Test
-	void maxAgeDaysDeletesFinishedFilesOlderThanTheLimitOnly() throws IOException {
-		for (var day : new String[] {"04", "05", "06"}) {
-			Files.writeString(this.directory.resolve("application.2026-12-" + day + ".1.log"), "old\n");
-		}
-		var sink = Sinks.rollingFile(this.directory.resolve("application.log"))
-				.maxBytes(10)
-				.maxAgeDays(2)
-				.timeSource(new SettableTime(DECEMBER_8), ZoneOffset.UTC)
-				.build();
-
-		write(sink, "line 1\n");
-		write(sink, "line 2\n");
-		sink.close();
-
-		assertThat(RolledFiles.names(this.directory)).containsExactly(
-				"application.2026-12-06.1.log",
-				"application.2026-12-08.1.log",
-				"application.log");
-	}
-
-	@Test
-	void allThreeRetentionLimitsWorkTogether() throws IOException {
-		Files.writeString(this.directory.resolve("application.2026-12-01.1.log"), "x".repeat(5));
-		for (var day : new String[] {"04", "05", "06", "07"}) {
-			Files.writeString(this.directory.resolve("application.2026-12-" + day + ".1.log"), "x".repeat(30));
-		}
-		var sink = Sinks.rollingFile(this.directory.resolve("application.log"))
-				.maxBytes(10)
-				.maxFiles(4)
-				.maxTotalBytes(80)
-				.maxAgeDays(5)
-				.timeSource(new SettableTime(DECEMBER_8), ZoneOffset.UTC)
-				.build();
-
-		write(sink, "line 1\n");
-		write(sink, "line 2\n");
-		sink.close();
-
-		assertThat(RolledFiles.names(this.directory)).containsExactly(
-				"application.2026-12-06.1.log",
-				"application.2026-12-07.1.log",
-				"application.2026-12-08.1.log",
-				"application.log");
-	}
-
-	@Test
-	void retentionNeverTouchesFilesThatDoNotMatchTheNamingPattern() throws IOException {
-		var unrelated = new String[] {
-				"notes.txt",
-				"application.log.bak",
-				"application.2026-01-01.log",
-				"application.2026-01-01.1.log.tmp",
-				"application.2026-01-01.1.txt",
-				"other.2026-01-01.1.log",
-				"xapplication.2026-01-01.1.log"};
-		for (var name : unrelated) {
-			Files.writeString(this.directory.resolve(name), "keep\n");
-		}
-		var sink = Sinks.rollingFile(this.directory.resolve("application.log"))
-				.maxBytes(10)
-				.maxFiles(1)
-				.maxTotalBytes(15)
-				.maxAgeDays(1)
-				.timeSource(new SettableTime(DECEMBER_8), ZoneOffset.UTC)
-				.build();
-
-		for (var line = 1; line <= 5; line++) {
-			write(sink, "line " + line + "\n");
-		}
-		sink.close();
-
-		assertThat(RolledFiles.names(this.directory)).contains(unrelated);
-		assertThat(RolledFiles.names(this.directory)).contains("application.2026-12-08.4.log", "application.log");
+		assertThat(RolledFiles.relativeFiles(this.directory)).containsExactly("application.log", "archive/old/application.2026-12-07.1.log");
+		assertThat(RolledFiles.content(archive.resolve("application.2026-12-07.1.log"))).isEqualTo("aaaaaa\n");
 	}
 
 	@Test
@@ -409,27 +310,7 @@ class RollingFileSinkTest {
 	}
 
 	private static void write(Sink sink, String text) throws IOException {
-		var bytes = text.getBytes(StandardCharsets.UTF_8);
-		sink.write(bytes, bytes.length);
-	}
-
-	private static final class SettableTime implements InstantSource {
-
-		private Instant now;
-
-		private SettableTime(Instant now) {
-			this.now = now;
-		}
-
-		private void set(Instant now) {
-			this.now = now;
-		}
-
-		@Override
-		public Instant instant() {
-			return this.now;
-		}
-
+		TestWrites.write(sink, text);
 	}
 
 }

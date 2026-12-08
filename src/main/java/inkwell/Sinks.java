@@ -21,7 +21,11 @@ public final class Sinks {
 	}
 
 	public static RollingFileSink.Builder rollingFile(Path file) {
-		return new RollingFileSink.Builder(file);
+		return RollingFileSink.Builder.forActiveFile(file);
+	}
+
+	public static RollingFileSink.Builder rollingPattern(String pattern) {
+		return RollingFileSink.Builder.forPattern(pattern);
 	}
 
 	public static Sink stream(OutputStream stream) {
