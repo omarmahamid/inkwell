@@ -1,5 +1,8 @@
 package inkwell;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.locks.LockSupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -27,6 +30,19 @@ public final class ChildApplication {
 				}
 				if (args[2].equals("halt")) {
 					Runtime.getRuntime().halt(0);
+				}
+				factory.stop();
+			}
+			case "tagged" -> {
+				var token = args[1];
+				var count = Long.parseLong(args[2]);
+				var start = Path.of(args[3]);
+				while (!Files.exists(start)) {
+					LockSupport.parkNanos(1_000_000L);
+				}
+				var padding = "p".repeat(150);
+				for (var i = 0L; i < count; i++) {
+					logger.info("{} line {} end {}", token, i, padding);
 				}
 				factory.stop();
 			}
