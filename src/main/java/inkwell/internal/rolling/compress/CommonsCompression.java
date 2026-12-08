@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.rolling.compress;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -11,7 +11,7 @@ final class CommonsCompression {
 	private CommonsCompression() {
 	}
 
-	static OutputStream wrap(Compression compression, OutputStream output) throws IOException {
+	static OutputStream wrap(CompressionFormat compression, OutputStream output) throws IOException {
 		return switch (compression) {
 			case BZIP2 -> new BZip2CompressorOutputStream(output);
 			case XZ -> new XZCompressorOutputStream(output);

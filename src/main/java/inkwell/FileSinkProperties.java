@@ -1,5 +1,6 @@
 package inkwell;
 
+import inkwell.internal.rolling.compress.CompressionFormat;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -72,7 +73,7 @@ final class FileSinkProperties {
 		}
 		var compress = properties.getProperty(COMPRESS_KEY);
 		if (compress != null) {
-			builder.compress(Compression.named(compress));
+			builder.compress(CompressionFormat.named(compress).compression());
 		}
 		var maxFiles = properties.getProperty(MAX_FILES_KEY);
 		if (maxFiles != null) {

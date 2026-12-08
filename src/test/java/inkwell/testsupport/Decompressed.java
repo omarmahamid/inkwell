@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.testsupport;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -15,12 +15,12 @@ import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream;
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream;
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream;
 
-final class Decompressed {
+public final class Decompressed {
 
 	private Decompressed() {
 	}
 
-	static String text(Path file) {
+	public static String text(Path file) {
 		var name = file.getFileName().toString();
 		try (var raw = Files.newInputStream(file)) {
 			if (name.endsWith(".zip")) {
@@ -34,7 +34,7 @@ final class Decompressed {
 		}
 	}
 
-	static List<String> zipEntryNames(Path file) {
+	public static List<String> zipEntryNames(Path file) {
 		var names = new ArrayList<String>();
 		try (var zip = new ZipInputStream(Files.newInputStream(file))) {
 			for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {

@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.testsupport;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -11,14 +11,14 @@ import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-final class RolledFiles {
+public final class RolledFiles {
 
 	private static final Pattern FINISHED = Pattern.compile("application\\.(\\d{4}-\\d{2}-\\d{2}(?:-\\d{2})?)\\.(\\d+)\\.log(?:\\.(?:gz|zip|deflate|bz2|xz|zst))?");
 
 	private RolledFiles() {
 	}
 
-	static List<String> names(Path directory) {
+	public static List<String> names(Path directory) {
 		try (Stream<Path> files = Files.list(directory)) {
 			return files.map(file -> file.getFileName().toString()).sorted().toList();
 		} catch (IOException e) {
@@ -26,7 +26,7 @@ final class RolledFiles {
 		}
 	}
 
-	static List<Path> inFileOrder(Path directory) {
+	public static List<Path> inFileOrder(Path directory) {
 		var finished = names(directory).stream()
 				.filter(name -> FINISHED.matcher(name).matches())
 				.sorted(Comparator.comparing((String name) -> period(name)).thenComparingInt(name -> index(name)))
@@ -39,7 +39,7 @@ final class RolledFiles {
 		return files;
 	}
 
-	static List<String> relativeFiles(Path directory) {
+	public static List<String> relativeFiles(Path directory) {
 		try (Stream<Path> files = Files.walk(directory)) {
 			return files.filter(Files::isRegularFile)
 					.map(file -> directory.relativize(file).toString().replace('\\', '/'))
@@ -50,7 +50,7 @@ final class RolledFiles {
 		}
 	}
 
-	static String content(Path file) {
+	public static String content(Path file) {
 		if (Decompressed.isCompressed(file.getFileName().toString())) {
 			return Decompressed.text(file);
 		}
@@ -61,7 +61,7 @@ final class RolledFiles {
 		}
 	}
 
-	static List<String> linesOverAllFiles(Path directory) {
+	public static List<String> linesOverAllFiles(Path directory) {
 		var lines = new ArrayList<String>();
 		for (var file : inFileOrder(directory)) {
 			lines.addAll(content(file).lines().toList());

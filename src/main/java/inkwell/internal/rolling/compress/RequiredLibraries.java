@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.rolling.compress;
 
 final class RequiredLibraries {
 

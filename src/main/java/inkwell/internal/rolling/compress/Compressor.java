@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.rolling.compress;
 
 import java.io.FilterOutputStream;
 import java.io.IOException;
@@ -13,11 +13,11 @@ import java.nio.file.StandardOpenOption;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
-final class Compressor {
+public final class Compressor {
 
 	private static final Path STOP = Path.of("stop");
 
-	private final Compression compression;
+	private final CompressionFormat compression;
 
 	private final BlockingQueue<Path> queue = new LinkedBlockingQueue<>();
 
@@ -25,17 +25,17 @@ final class Compressor {
 
 	private final Thread thread;
 
-	Compressor(Compression compression) {
+	public Compressor(CompressionFormat compression) {
 		this.compression = compression;
 		this.thread = Thread.ofPlatform().name("inkwell-compressor").daemon(true).priority(Thread.MIN_PRIORITY).unstarted(this::run);
 		this.thread.start();
 	}
 
-	void submit(Path plainFile) {
+	public void submit(Path plainFile) {
 		this.queue.add(plainFile);
 	}
 
-	void close() {
+	public void close() {
 		this.queue.add(STOP);
 		try {
 			this.thread.join();

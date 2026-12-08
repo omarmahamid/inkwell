@@ -1,14 +1,15 @@
-package inkwell;
+package inkwell.testsupport;
 
+import inkwell.Sink;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-final class TestWrites {
+public final class TestWrites {
 
 	private TestWrites() {
 	}
 
-	static void write(Sink sink, String text) throws IOException {
+	public static void write(Sink sink, String text) throws IOException {
 		var bytes = text.getBytes(StandardCharsets.UTF_8);
 		sink.write(bytes, bytes.length);
 	}

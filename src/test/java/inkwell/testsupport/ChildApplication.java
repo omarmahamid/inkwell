@@ -1,5 +1,6 @@
-package inkwell;
+package inkwell.testsupport;
 
+import inkwell.InkwellLoggerFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.locks.LockSupport;

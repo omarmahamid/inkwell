@@ -3,6 +3,13 @@ package inkwell;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import inkwell.internal.rolling.compress.CompressionFormat;
+import inkwell.internal.rolling.compress.Compressor;
+import inkwell.testsupport.Decompressed;
+import inkwell.testsupport.HidingClassLoader;
+import inkwell.testsupport.RolledFiles;
+import inkwell.testsupport.SettableTime;
+import inkwell.testsupport.TestWrites;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -31,7 +38,7 @@ class CompressionTest {
 	@EnumSource(value = Compression.class, names = {"GZIP", "ZIP", "DEFLATE", "BZIP2", "XZ", "ZSTD"})
 	void everyEndingRoundTripsEveryLineAndLeavesNeitherAPlainNorATemporaryFile(Compression compression) throws IOException {
 		var sink = Sinks.rollingFile(this.directory.resolve("application.log"))
-				.pattern("application.%d{yyyy-MM-dd}.%i.log" + compression.ending())
+				.pattern("application.%d{yyyy-MM-dd}.%i.log" + CompressionFormat.of(compression).ending())
 				.maxBytes(60)
 				.timeSource(new SettableTime(DECEMBER_7), ZoneOffset.UTC)
 				.build();
@@ -46,7 +53,7 @@ class CompressionTest {
 		var names = RolledFiles.names(this.directory);
 		var finished = names.stream().filter(name -> !name.equals("application.log")).toList();
 		assertThat(finished.size()).isGreaterThan(5);
-		assertThat(finished).allMatch(name -> name.endsWith(compression.ending()));
+		assertThat(finished).allMatch(name -> name.endsWith(CompressionFormat.of(compression).ending()));
 		assertThat(names).noneMatch(name -> name.endsWith(".tmp"));
 		assertThat(RolledFiles.linesOverAllFiles(this.directory)).containsExactlyElementsOf(written);
 	}
@@ -71,21 +78,21 @@ class CompressionTest {
 		var plain = this.directory.resolve("application.2026-12-06.1.log");
 		Files.writeString(plain, "one\ntwo\n");
 		Files.setLastModifiedTime(plain, FileTime.from(OLD_MODIFIED));
-		var leftover = this.directory.resolve("application.2026-12-06.1.log" + compression.ending() + ".tmp");
+		var leftover = this.directory.resolve("application.2026-12-06.1.log" + CompressionFormat.of(compression).ending() + ".tmp");
 		Files.writeString(leftover, "half written garbage");
-		var unrelated = this.directory.resolve("other.2026-12-06.1.log" + compression.ending() + ".tmp");
+		var unrelated = this.directory.resolve("other.2026-12-06.1.log" + CompressionFormat.of(compression).ending() + ".tmp");
 		Files.writeString(unrelated, "not ours");
 
 		Sinks.rollingFile(this.directory.resolve("application.log"))
-				.pattern("application.%d{yyyy-MM-dd}.%i.log" + compression.ending())
+				.pattern("application.%d{yyyy-MM-dd}.%i.log" + CompressionFormat.of(compression).ending())
 				.maxBytes(1000)
 				.timeSource(new SettableTime(DECEMBER_7), ZoneOffset.UTC)
 				.build()
 				.close();
 
-		var compressed = this.directory.resolve("application.2026-12-06.1.log" + compression.ending());
+		var compressed = this.directory.resolve("application.2026-12-06.1.log" + CompressionFormat.of(compression).ending());
 		assertThat(RolledFiles.names(this.directory)).containsExactly(
-				"application.2026-12-06.1.log" + compression.ending(),
+				"application.2026-12-06.1.log" + CompressionFormat.of(compression).ending(),
 				"application.log",
 				unrelated.getFileName().toString());
 		assertThat(Decompressed.text(compressed)).isEqualTo("one\ntwo\n");
@@ -113,7 +120,7 @@ class CompressionTest {
 		var savedError = System.err;
 		System.setErr(new PrintStream(captured, true, StandardCharsets.UTF_8));
 		try {
-			var compressor = new Compressor(Compression.GZIP);
+			var compressor = new Compressor(CompressionFormat.GZIP);
 			compressor.submit(this.directory.resolve("application.2026-12-06.1.log"));
 			compressor.close();
 		} finally {

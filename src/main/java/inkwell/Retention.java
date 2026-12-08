@@ -1,5 +1,6 @@
 package inkwell;
 
+import inkwell.internal.rolling.compress.OnceReporter;
 import java.io.IOException;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;

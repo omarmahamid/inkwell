@@ -1,12 +1,12 @@
-package inkwell;
+package inkwell.testsupport;
 
 import java.util.List;
 
-final class HidingClassLoader extends ClassLoader {
+public final class HidingClassLoader extends ClassLoader {
 
 	private final List<String> hiddenPrefixes;
 
-	HidingClassLoader(String... hiddenPrefixes) {
+	public HidingClassLoader(String... hiddenPrefixes) {
 		super(HidingClassLoader.class.getClassLoader());
 		this.hiddenPrefixes = List.of(hiddenPrefixes);
 	}

@@ -1,5 +1,7 @@
 package inkwell;
 
+import inkwell.internal.rolling.compress.CompressionFormat;
+
 record RollingRules(boolean direct, boolean explicitPattern, RollPeriod roll, String cron, boolean rollOnStart,
 		boolean cleanOnStart, boolean shared, long maxBytes, int maxFiles, long maxTotalBytes, int maxAgeDays) {
 
@@ -21,11 +23,11 @@ record RollingRules(boolean direct, boolean explicitPattern, RollPeriod roll, St
 		}
 	}
 
-	FileNamePattern withCompression(FileNamePattern pattern, Compression requested) {
+	FileNamePattern withCompression(FileNamePattern pattern, CompressionFormat requested) {
 		if (requested == null) {
 			return pattern;
 		}
-		if (pattern.compression() != Compression.NONE && pattern.compression() != requested) {
+		if (pattern.compression() != CompressionFormat.NONE && pattern.compression() != requested) {
 			throw new IllegalArgumentException("compress " + requested + " conflicts with the ending of the file name pattern, which compresses with " + pattern.compression());
 		}
 		return pattern.compression() == requested ? pattern : pattern.withCompression(requested);
@@ -77,7 +79,7 @@ record RollingRules(boolean direct, boolean explicitPattern, RollPeriod roll, St
 		if (this.maxBytes != Retention.UNLIMITED_BYTES) {
 			throw new IllegalArgumentException("shared can not be combined with maxBytes, the processes could not agree on which file is full");
 		}
-		if (pattern.compression() != Compression.NONE) {
+		if (pattern.compression() != CompressionFormat.NONE) {
 			throw new IllegalArgumentException("shared can not be combined with compression, the processes could not agree on who compresses a file");
 		}
 	}

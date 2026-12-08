@@ -2,6 +2,8 @@ package inkwell;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import inkwell.testsupport.ChildProcess;
+import inkwell.testsupport.RolledFiles;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

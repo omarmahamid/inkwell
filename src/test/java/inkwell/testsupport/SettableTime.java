@@ -1,17 +1,17 @@
-package inkwell;
+package inkwell.testsupport;
 
 import java.time.Instant;
 import java.time.InstantSource;
 
-final class SettableTime implements InstantSource {
+public final class SettableTime implements InstantSource {
 
 	private Instant now;
 
-	SettableTime(Instant now) {
+	public SettableTime(Instant now) {
 		this.now = now;
 	}
 
-	void set(Instant now) {
+	public void set(Instant now) {
 		this.now = now;
 	}
 

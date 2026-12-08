@@ -1,16 +1,16 @@
-package inkwell;
+package inkwell.internal.rolling.compress;
 
-final class OnceReporter {
+public final class OnceReporter {
 
 	private final String problem;
 
 	private boolean reported;
 
-	OnceReporter(String problem) {
+	public OnceReporter(String problem) {
 		this.problem = problem;
 	}
 
-	void report(Exception cause) {
+	public void report(Exception cause) {
 		if (!this.reported) {
 			this.reported = true;
 			System.err.println("Inkwell " + this.problem + ": " + cause);

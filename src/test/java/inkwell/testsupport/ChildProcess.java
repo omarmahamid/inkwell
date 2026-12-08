@@ -1,5 +1,6 @@
-package inkwell;
+package inkwell.testsupport;
 
+import inkwell.InkwellServiceProvider;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -10,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-final class ChildProcess {
+public final class ChildProcess {
 
 	private final Process process;
 
@@ -21,7 +22,7 @@ final class ChildProcess {
 		this.output = output;
 	}
 
-	static ChildProcess start(Path classpathDirectory, List<String> jvmOptions, String... arguments) throws IOException {
+	public static ChildProcess start(Path classpathDirectory, List<String> jvmOptions, String... arguments) throws IOException {
 		var command = new ArrayList<String>();
 		command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
 		command.add("-Dslf4j.provider=" + InkwellServiceProvider.class.getName());
@@ -35,11 +36,11 @@ final class ChildProcess {
 		return new ChildProcess(process, output);
 	}
 
-	boolean hasPrinted(String text) {
+	public boolean hasPrinted(String text) {
 		return printed().contains(text);
 	}
 
-	Result awaitExit() throws InterruptedException {
+	public Result awaitExit() throws InterruptedException {
 		if (!this.process.waitFor(60, TimeUnit.SECONDS)) {
 			this.process.destroyForcibly();
 			throw new AssertionError("The child process did not exit: " + printed());
@@ -55,7 +56,7 @@ final class ChildProcess {
 		}
 	}
 
-	record Result(int exit, String output) {
+	public record Result(int exit, String output) {
 	}
 
 }

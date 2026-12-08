@@ -1,5 +1,10 @@
-package inkwell;
+package inkwell.testsupport;
 
+import inkwell.Inkwell;
+import inkwell.InkwellConfig;
+import inkwell.InkwellServiceProvider;
+import inkwell.RingKind;
+import inkwell.Sinks;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -7,9 +12,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 
-final class RealLogger {
+public final class RealLogger {
 
-	static final LogFile LOG;
+	public static final LogFile LOG;
 
 	private static final boolean ECHO = Boolean.getBoolean("inkwell.test.echo") || System.getProperty("idea.test.cyclic.buffer.size") != null;
 
@@ -34,7 +39,7 @@ final class RealLogger {
 	private RealLogger() {
 	}
 
-	static Logger named(String name) {
+	public static Logger named(String name) {
 		return LoggerFactory.getLogger(name);
 	}
 

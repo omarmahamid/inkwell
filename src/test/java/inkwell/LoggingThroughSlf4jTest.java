@@ -2,6 +2,8 @@ package inkwell;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import inkwell.testsupport.LogFile;
+import inkwell.testsupport.RealLogger;
 import java.util.HashMap;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;

@@ -1,5 +1,6 @@
 package inkwell;
 
+import inkwell.internal.rolling.compress.CompressionFormat;
 import java.io.File;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -24,7 +25,7 @@ final class FileNamePattern {
 
 	private final List<PatternToken> tokens;
 
-	private final Compression compression;
+	private final CompressionFormat compression;
 
 	private final DateToken primary;
 
@@ -36,7 +37,7 @@ final class FileNamePattern {
 
 	private final Pattern finishedRegex;
 
-	private FileNamePattern(String text, String root, List<PatternToken> tokens, Compression compression, WeekFields weekFields) {
+	private FileNamePattern(String text, String root, List<PatternToken> tokens, CompressionFormat compression, WeekFields weekFields) {
 		this.text = text;
 		this.root = root;
 		this.tokens = tokens;
@@ -53,7 +54,7 @@ final class FileNamePattern {
 			throw new IllegalArgumentException("The file name pattern can not be empty");
 		}
 		var normalized = File.separatorChar == '\\' ? text.replace('\\', '/') : text;
-		var compression = Compression.endingOf(normalized);
+		var compression = CompressionFormat.endingOf(normalized);
 		var withoutEnding = normalized.substring(0, normalized.length() - compression.ending().length());
 		var firstToken = TOKEN_START.matcher(withoutEnding);
 		var tokenStart = firstToken.find() ? firstToken.start() : withoutEnding.length();
@@ -66,11 +67,11 @@ final class FileNamePattern {
 		return new FileNamePattern(text, withoutEnding.substring(0, rootEnd + 1), tokens, compression, WeekFields.of(locale));
 	}
 
-	FileNamePattern withCompression(Compression wanted) {
+	FileNamePattern withCompression(CompressionFormat wanted) {
 		return new FileNamePattern(this.text, this.root, this.tokens, wanted, this.weekFields);
 	}
 
-	Compression compression() {
+	CompressionFormat compression() {
 		return this.compression;
 	}
 
@@ -146,12 +147,12 @@ final class FileNamePattern {
 	}
 
 	private String endingsRegex() {
-		if (this.compression != Compression.NONE) {
+		if (this.compression != CompressionFormat.NONE) {
 			return Pattern.quote(this.compression.ending());
 		}
 		var endings = new ArrayList<String>();
-		for (var other : Compression.values()) {
-			if (other != Compression.NONE) {
+		for (var other : CompressionFormat.values()) {
+			if (other != CompressionFormat.NONE) {
 				endings.add(Pattern.quote(other.ending()));
 			}
 		}

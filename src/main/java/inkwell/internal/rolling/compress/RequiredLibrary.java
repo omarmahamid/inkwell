@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.rolling.compress;
 
 record RequiredLibrary(String className, String coordinates) {
 

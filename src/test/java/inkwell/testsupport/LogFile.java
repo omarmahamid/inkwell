@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.testsupport;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -9,7 +9,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.locks.LockSupport;
 
-final class LogFile {
+public final class LogFile {
 
 	private final Path file;
 
@@ -21,7 +21,7 @@ final class LogFile {
 		return this.file;
 	}
 
-	String text() {
+	public String text() {
 		try {
 			var text = Files.readString(this.file, StandardCharsets.UTF_8);
 			return text.substring(0, text.lastIndexOf('\n') + 1);
@@ -30,11 +30,11 @@ final class LogFile {
 		}
 	}
 
-	List<String> linesWith(String token) {
+	public List<String> linesWith(String token) {
 		return text().lines().filter(line -> line.contains(token)).toList();
 	}
 
-	List<String> awaitLinesWith(String token, int count) {
+	public List<String> awaitLinesWith(String token, int count) {
 		var deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
 		while (true) {
 			var lines = linesWith(token);

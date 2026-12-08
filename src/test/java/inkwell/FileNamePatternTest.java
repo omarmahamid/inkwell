@@ -3,6 +3,7 @@ package inkwell;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import inkwell.internal.rolling.compress.CompressionFormat;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Locale;
@@ -101,13 +102,13 @@ class FileNamePatternTest {
 
 	@ParameterizedTest
 	@CsvSource({".gz,GZIP", ".zip,ZIP", ".deflate,DEFLATE", ".bz2,BZIP2", ".xz,XZ", ".zst,ZSTD"})
-	void theEndingOfThePatternChoosesTheCompression(String ending, Compression expected) {
+	void theEndingOfThePatternChoosesTheCompression(String ending, CompressionFormat expected) {
 		var pattern = parse("app.%i.log" + ending);
 
 		assertThat(pattern.compression()).isEqualTo(expected);
 		assertThat(pattern.plainName(MONDAY_NOON, 1)).isEqualTo("app.1.log");
 		assertThat(pattern.finishedName(MONDAY_NOON, 1)).isEqualTo("app.1.log" + ending);
-		assertThat(parse("app.%i.log").compression()).isEqualTo(Compression.NONE);
+		assertThat(parse("app.%i.log").compression()).isEqualTo(CompressionFormat.NONE);
 	}
 
 	@Test

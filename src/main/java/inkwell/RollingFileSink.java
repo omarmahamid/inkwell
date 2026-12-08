@@ -1,5 +1,7 @@
 package inkwell;
 
+import inkwell.internal.rolling.compress.CompressionFormat;
+import inkwell.internal.rolling.compress.Compressor;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
@@ -51,7 +53,7 @@ public final class RollingFileSink implements Sink {
 
 		private boolean shared;
 
-		private Compression compression;
+		private CompressionFormat compression;
 
 		private int maxFiles = Retention.UNLIMITED_COUNT;
 
@@ -136,7 +138,7 @@ public final class RollingFileSink implements Sink {
 			if (compression == null) {
 				throw new IllegalArgumentException("The compression can not be null");
 			}
-			this.compression = compression;
+			this.compression = CompressionFormat.of(compression);
 			return this;
 		}
 
@@ -208,7 +210,7 @@ public final class RollingFileSink implements Sink {
 			var base = direct ? Path.of("").toAbsolutePath() : this.activeFile.toAbsolutePath().getParent();
 			var finished = new FinishedFiles(pattern, base.resolve(pattern.root()));
 			var retention = new Retention(finished, this.maxFiles, this.maxTotalBytes, this.maxAgeDays, this.time);
-			var compressor = pattern.compression() == Compression.NONE ? null : new Compressor(pattern.compression());
+			var compressor = pattern.compression() == CompressionFormat.NONE ? null : new Compressor(pattern.compression());
 			var keeper = new FinishedFileKeeper(finished, retention, compressor);
 			var setup = new RollSetup(finished.root(), pattern, finished, keeper, triggers(pattern, rules), this.time);
 			try {

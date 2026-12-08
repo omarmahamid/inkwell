@@ -1,5 +1,6 @@
 package inkwell;
 
+import inkwell.internal.rolling.compress.Compressor;
 import java.io.IOException;
 import java.nio.file.Path;
 

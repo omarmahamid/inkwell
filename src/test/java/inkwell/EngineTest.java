@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import inkwell.internal.engine.Engine;
 import inkwell.internal.engine.InkwellMdcAdapter;
 import inkwell.internal.ring.RecordLayout;
+import inkwell.testsupport.RolledFiles;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
