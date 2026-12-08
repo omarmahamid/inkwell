@@ -2,14 +2,11 @@ package inkwell;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -101,6 +98,68 @@ class SeparateProcessTest {
 	}
 
 	@Test
+	void aKilledProcessWithCompressionOnLosesNoAcceptedLineOnceTheNextStartHasFinished(@TempDir Path directory) throws Exception {
+		Files.writeString(directory.resolve("inkwell.properties"), String.join("\n",
+				"inkwell.ring=mapped",
+				"inkwell.file=" + path(directory.resolve("ring.bin")),
+				"inkwell.sink=file:" + path(directory.resolve("application.log")),
+				"inkwell.file.maxBytes=2000",
+				"inkwell.file.maxFiles=1000",
+				"inkwell.file.compress=gzip",
+				"inkwell.pattern=%msg%n"));
+
+		var killed = run(directory, List.of(), "lines", Long.toString(LINES), "halt");
+		var restarted = run(directory, List.of(), "lines", "0", "stop");
+
+		assertThat(killed.exit()).isZero();
+		assertThat(restarted.exit()).isZero();
+		var names = RolledFiles.names(directory);
+		assertThat(names).anyMatch(name -> name.endsWith(".log.gz"));
+		assertThat(names).noneMatch(name -> name.endsWith(".tmp"));
+		assertThat(names).noneMatch(name -> name.matches("application\\.\\d{4}-\\d{2}-\\d{2}\\.\\d+\\.log"));
+		assertThat(RolledFiles.linesOverAllFiles(directory)).containsAll(
+				LongStream.range(0, LINES).mapToObj(i -> "line " + i + " end").toList());
+	}
+
+	@Test
+	void everyFileKeyWorksAsASystemProperty(@TempDir Path directory) throws Exception {
+		var options = List.of(
+				"-Dinkwell.sink=file:" + path(directory.resolve("application.log")),
+				"-Dinkwell.pattern=%msg%n",
+				"-Dinkwell.file.pattern=archive/app.%d{yyyy-MM-dd}.%i.log",
+				"-Dinkwell.file.maxBytes=2 KB",
+				"-Dinkwell.file.maxFiles=1000",
+				"-Dinkwell.file.maxTotalBytes=1GB",
+				"-Dinkwell.file.maxAgeDays=30",
+				"-Dinkwell.file.compress=gzip",
+				"-Dinkwell.file.rollOnStart=true",
+				"-Dinkwell.file.cleanOnStart=true");
+
+		var child = run(directory, options, "lines", "1000", "stop");
+
+		assertThat(child.exit()).isZero();
+		var archived = RolledFiles.relativeFiles(directory.resolve("archive"));
+		assertThat(archived).isNotEmpty().allMatch(name -> name.matches("app\\.\\d{4}-\\d{2}-\\d{2}\\.\\d+\\.log\\.gz"));
+		var lines = new ArrayList<String>();
+		for (var name : archived) {
+			lines.addAll(RolledFiles.content(directory.resolve("archive").resolve(name)).lines().toList());
+		}
+		lines.addAll(RolledFiles.content(directory.resolve("application.log")).lines().toList());
+		assertThat(lines).hasSize(1000);
+	}
+
+	@Test
+	void theRollingSinkFormAndTheSharedKeyWorkAsSystemProperties(@TempDir Path directory) throws Exception {
+		var child = run(directory, List.of(
+				"-Dinkwell.sink=rolling:" + path(directory) + "/logs/app.%d{yyyy-MM-dd}.log",
+				"-Dinkwell.pattern=%msg%n",
+				"-Dinkwell.file.shared=true"), "lines", "100", "stop");
+
+		assertThat(child.exit()).isZero();
+		assertThat(RolledFiles.relativeFiles(directory.resolve("logs"))).hasSize(1).allMatch(name -> name.matches("app\\.\\d{4}-\\d{2}-\\d{2}\\.log"));
+	}
+
+	@Test
 	void aCleanStopLeavesNothingToRecover(@TempDir Path directory) throws Exception {
 		var log = directory.resolve("app.log");
 		Files.writeString(directory.resolve("inkwell.properties"), String.join("\n",
@@ -121,25 +180,8 @@ class SeparateProcessTest {
 		return path.toString().replace('\\', '/');
 	}
 
-	private static Child run(Path classpathDirectory, List<String> jvmOptions, String... arguments) throws IOException, InterruptedException {
-		var command = new ArrayList<String>();
-		command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
-		command.add("-Dslf4j.provider=" + InkwellServiceProvider.class.getName());
-		command.addAll(jvmOptions);
-		command.add("-cp");
-		command.add(classpathDirectory + File.pathSeparator + System.getProperty("java.class.path"));
-		command.add(ChildApplication.class.getName());
-		command.addAll(List.of(arguments));
-		var output = Files.createTempFile(classpathDirectory, "child", ".out");
-		var process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output.toFile()).start();
-		if (!process.waitFor(60, TimeUnit.SECONDS)) {
-			process.destroyForcibly();
-			throw new AssertionError("The child process did not exit: " + Files.readString(output, StandardCharsets.UTF_8));
-		}
-		return new Child(process.exitValue(), Files.readString(output, StandardCharsets.UTF_8));
-	}
-
-	private record Child(int exit, String output) {
+	private static ChildProcess.Result run(Path classpathDirectory, List<String> jvmOptions, String... arguments) throws IOException, InterruptedException {
+		return ChildProcess.start(classpathDirectory, jvmOptions, arguments).awaitExit();
 	}
 
 }
