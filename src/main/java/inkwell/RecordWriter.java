@@ -1,5 +1,7 @@
 package inkwell;
 
+import inkwell.internal.ring.RecordLayout;
+import inkwell.internal.ring.Ring;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandles;

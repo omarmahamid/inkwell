@@ -1,5 +1,7 @@
 package inkwell;
 
+import inkwell.internal.ring.RecordLayout;
+import inkwell.internal.ring.Ring;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.foreign.MemorySegment;

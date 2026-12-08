@@ -1,14 +1,15 @@
-package inkwell;
+package inkwell.internal.ring;
 
+import inkwell.Sink;
 import java.io.IOException;
 import java.lang.foreign.ValueLayout;
 
-final class Recovery {
+public final class Recovery {
 
 	private Recovery() {
 	}
 
-	static long emit(Ring ring, Sink sink) throws IOException {
+	public static long emit(Ring ring, Sink sink) throws IOException {
 		var segment = ring.segment();
 		var batch = new byte[1 << 20];
 		var length = 0;

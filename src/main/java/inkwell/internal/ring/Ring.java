@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.ring;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -11,16 +11,16 @@ import java.nio.channels.FileChannel;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
-final class Ring {
+public final class Ring {
 
 	// The ASCII bytes of "INKWELL1": marks a file as an Inkwell ring.
 	static final long MAGIC = 0x494E4B57454C4C31L;
 
-	static final byte KIND_LOG = 1;
+	public static final byte KIND_LOG = 1;
 
-	static final byte KIND_PAD = 2;
+	public static final byte KIND_PAD = 2;
 
-	static final long NO_SPACE = -1L;
+	public static final long NO_SPACE = -1L;
 
 	private static final VarHandle LONG = ValueLayout.JAVA_LONG.varHandle();
 
@@ -64,7 +64,7 @@ final class Ring {
 		}
 	}
 
-	static Ring heap(int stripes, int stripeBytes) {
+	public static Ring heap(int stripes, int stripeBytes) {
 		var total = totalBytes(stripes, stripeBytes);
 		var segment = MemorySegment.ofArray(new long[(int) (total / Long.BYTES)]);
 		var ring = new Ring(segment, null, stripes, stripeBytes);
@@ -72,7 +72,7 @@ final class Ring {
 		return ring;
 	}
 
-	static Ring mapped(Path file, int stripes, int stripeBytes) {
+	public static Ring mapped(Path file, int stripes, int stripeBytes) {
 		var total = totalBytes(stripes, stripeBytes);
 		try {
 			var channel = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE);
@@ -107,15 +107,15 @@ final class Ring {
 		channel.force(true);
 	}
 
-	boolean holdsUncleanRun() {
+	public boolean holdsUncleanRun() {
 		return (long) LONG.get(this.segment, 0L) == MAGIC && (int) INT.get(this.segment, CLEAN_SHUTDOWN_AT) == 0;
 	}
 
-	boolean matchesGeometry() {
+	public boolean matchesGeometry() {
 		return (int) INT.get(this.segment, 8L) == this.stripes && (long) LONG.get(this.segment, 16L) == this.stripeBytes;
 	}
 
-	void writeFreshHeader() {
+	public void writeFreshHeader() {
 		this.segment.fill((byte) 0);
 		INT.set(this.segment, 8L, this.stripes);
 		LONG.set(this.segment, 16L, this.stripeBytes);
@@ -123,19 +123,19 @@ final class Ring {
 		LONG.setRelease(this.segment, 0L, MAGIC);
 	}
 
-	void markCleanShutdown() {
+	public void markCleanShutdown() {
 		INT.setRelease(this.segment, CLEAN_SHUTDOWN_AT, 1);
 	}
 
-	int stripes() {
+	public int stripes() {
 		return this.stripes;
 	}
 
-	MemorySegment segment() {
+	public MemorySegment segment() {
 		return this.segment;
 	}
 
-	long claim(int stripe, int size) {
+	public long claim(int stripe, int size) {
 		var tailAt = tailAt(stripe);
 		var cleanAt = cleanAt(stripe);
 		var spins = 0;
@@ -170,15 +170,15 @@ final class Ring {
 		}
 	}
 
-	void commit(long record, int size) {
+	public void commit(long record, int size) {
 		INT.setRelease(this.segment, record, size);
 	}
 
-	int lengthAt(long record) {
+	public int lengthAt(long record) {
 		return (int) INT.getAcquire(this.segment, record);
 	}
 
-	long tail(int stripe) {
+	public long tail(int stripe) {
 		return (long) LONG.getVolatile(this.segment, tailAt(stripe));
 	}
 
@@ -186,15 +186,15 @@ final class Ring {
 		return (long) LONG.getAcquire(this.segment, headAt(stripe));
 	}
 
-	long recordAt(int stripe, long position) {
+	public long recordAt(int stripe, long position) {
 		return dataAt(stripe) + (position & this.stripeMask);
 	}
 
-	long stripeBytes() {
+	public long stripeBytes() {
 		return this.stripeBytes;
 	}
 
-	void release(int stripe, long from, long to) {
+	public void release(int stripe, long from, long to) {
 		LONG.setRelease(this.segment, headAt(stripe), to);
 		var base = dataAt(stripe);
 		var position = from;
@@ -208,7 +208,7 @@ final class Ring {
 		this.waiters[stripe].wakeAll();
 	}
 
-	void shutWrites() {
+	public void shutWrites() {
 		for (var waiter : this.waiters) {
 			waiter.close();
 		}
@@ -224,7 +224,7 @@ final class Ring {
 		INT.setRelease(this.segment, CLEAN_SHUTDOWN_AT, 0);
 	}
 
-	void close() {
+	public void close() {
 		if (this.channel == null) {
 			return;
 		}

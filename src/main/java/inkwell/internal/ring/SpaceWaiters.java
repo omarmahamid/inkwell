@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.ring;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
