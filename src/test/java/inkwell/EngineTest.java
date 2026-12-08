@@ -6,8 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class EngineTest {
 
@@ -72,6 +75,31 @@ class EngineTest {
 			}
 			engine.stop();
 		});
+	}
+
+	@Test
+	void aRollingFileSinkKeepsEveryLineOverAllFilesWithNoneLostOrDuplicated(@TempDir Path directory) {
+		var sink = Sinks.rollingFile(directory.resolve("application.log")).maxBytes(4096).build();
+		var config = InkwellConfig.builder()
+				.ring(RingKind.HEAP)
+				.stripes(1)
+				.stripeBytes(4096)
+				.pattern("%msg%n")
+				.sink(sink)
+				.build();
+		var engine = new Engine(config, new InkwellMdcAdapter());
+		engine.start();
+
+		assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
+			for (var i = 0; i < 3_000; i++) {
+				engine.writer().write(INFO, LOGGER, "line {} end", 1, (long) i, null, null);
+			}
+			engine.stop();
+		});
+
+		assertThat(RolledFiles.inFileOrder(directory).size()).isGreaterThan(3);
+		assertThat(RolledFiles.linesOverAllFiles(directory)).containsExactlyElementsOf(
+				LongStream.range(0, 3_000).mapToObj(i -> "line " + i + " end").toList());
 	}
 
 	private static Engine engine(Sink sink) {

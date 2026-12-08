@@ -81,6 +81,26 @@ class SeparateProcessTest {
 	}
 
 	@Test
+	void aKilledProcessWithARollingSinkLosesNoAcceptedLineOverAllFiles(@TempDir Path directory) throws Exception {
+		Files.writeString(directory.resolve("inkwell.properties"), String.join("\n",
+				"inkwell.ring=mapped",
+				"inkwell.file=" + path(directory.resolve("ring.bin")),
+				"inkwell.sink=file:" + path(directory.resolve("application.log")),
+				"inkwell.file.maxBytes=2000",
+				"inkwell.file.maxFiles=1000",
+				"inkwell.pattern=%msg%n"));
+
+		var killed = run(directory, List.of(), "lines", Long.toString(LINES), "halt");
+		var restarted = run(directory, List.of(), "lines", "0", "stop");
+
+		assertThat(killed.exit()).isZero();
+		assertThat(restarted.exit()).isZero();
+		assertThat(RolledFiles.inFileOrder(directory).size()).isGreaterThan(5);
+		assertThat(RolledFiles.linesOverAllFiles(directory)).containsAll(
+				LongStream.range(0, LINES).mapToObj(i -> "line " + i + " end").toList());
+	}
+
+	@Test
 	void aCleanStopLeavesNothingToRecover(@TempDir Path directory) throws Exception {
 		var log = directory.resolve("app.log");
 		Files.writeString(directory.resolve("inkwell.properties"), String.join("\n",

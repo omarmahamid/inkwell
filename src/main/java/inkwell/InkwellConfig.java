@@ -3,6 +3,7 @@ package inkwell;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
@@ -11,6 +12,18 @@ import org.slf4j.event.Level;
 public final class InkwellConfig {
 
 	private static final String LOGGER_LEVEL_PREFIX = "inkwell.level.";
+
+	private static final String MAX_BYTES_KEY = "inkwell.file.maxBytes";
+
+	private static final String ROLL_KEY = "inkwell.file.roll";
+
+	private static final String MAX_FILES_KEY = "inkwell.file.maxFiles";
+
+	private static final String MAX_TOTAL_BYTES_KEY = "inkwell.file.maxTotalBytes";
+
+	private static final String MAX_AGE_DAYS_KEY = "inkwell.file.maxAgeDays";
+
+	private static final List<String> ROLLING_KEYS = List.of(MAX_BYTES_KEY, ROLL_KEY, MAX_FILES_KEY, MAX_TOTAL_BYTES_KEY, MAX_AGE_DAYS_KEY);
 
 	private final RingKind ring;
 
@@ -95,11 +108,11 @@ public final class InkwellConfig {
 			}
 		}
 		builder.shutdownHook(Boolean.parseBoolean(properties.getProperty("inkwell.shutdownHook", "false").trim()));
-		builder.sink(sinkOf(properties.getProperty("inkwell.sink", "stdout").trim()));
+		builder.sink(sinkOf(properties.getProperty("inkwell.sink", "stdout").trim(), properties));
 		return builder.build();
 	}
 
-	private static Sink sinkOf(String sink) {
+	private static Sink sinkOf(String sink, Properties properties) {
 		return switch (sink) {
 			case "stdout" -> Sinks.stdout();
 			case "discard" -> Sinks.discard();
@@ -107,8 +120,47 @@ public final class InkwellConfig {
 				if (!sink.startsWith("file:")) {
 					throw new IllegalArgumentException("The sink must be stdout, discard or file:<path>, got " + sink);
 				}
-				yield Sinks.file(Path.of(sink.substring("file:".length())));
+				var file = Path.of(sink.substring("file:".length()));
+				yield hasRollingKeys(properties) ? rollingFileOf(file, properties) : Sinks.file(file);
 			}
+		};
+	}
+
+	private static boolean hasRollingKeys(Properties properties) {
+		return ROLLING_KEYS.stream().anyMatch(key -> properties.getProperty(key) != null);
+	}
+
+	private static Sink rollingFileOf(Path file, Properties properties) {
+		var builder = Sinks.rollingFile(file);
+		var maxBytes = properties.getProperty(MAX_BYTES_KEY);
+		if (maxBytes != null) {
+			builder.maxBytes(Long.parseLong(maxBytes.trim()));
+		}
+		var roll = properties.getProperty(ROLL_KEY);
+		if (roll != null) {
+			builder.roll(rollOf(roll));
+		}
+		var maxFiles = properties.getProperty(MAX_FILES_KEY);
+		if (maxFiles != null) {
+			builder.maxFiles(Integer.parseInt(maxFiles.trim()));
+		}
+		var maxTotalBytes = properties.getProperty(MAX_TOTAL_BYTES_KEY);
+		if (maxTotalBytes != null) {
+			builder.maxTotalBytes(Long.parseLong(maxTotalBytes.trim()));
+		}
+		var maxAgeDays = properties.getProperty(MAX_AGE_DAYS_KEY);
+		if (maxAgeDays != null) {
+			builder.maxAgeDays(Integer.parseInt(maxAgeDays.trim()));
+		}
+		return builder.build();
+	}
+
+	private static RollPeriod rollOf(String name) {
+		return switch (name.trim().toLowerCase(Locale.ROOT)) {
+			case "hourly" -> RollPeriod.HOURLY;
+			case "daily" -> RollPeriod.DAILY;
+			case "none" -> RollPeriod.NONE;
+			default -> throw new IllegalArgumentException("The roll must be one of hourly, daily, none, got " + name);
 		};
 	}
 
