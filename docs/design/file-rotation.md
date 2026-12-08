@@ -1,6 +1,6 @@
 # File rotation and retention
 
-Status: design, nothing built yet.
+Status: rolling and retention (sections 6 and 7) are built and tested. Compression (section 8) and the second write attempt after a full disk (section 10) are not built yet.
 
 ## 1. The problem
 

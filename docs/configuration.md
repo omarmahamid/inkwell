@@ -71,6 +71,11 @@ Every key of the properties file can also be given as a `-D` flag.
 | `inkwell.ring` | `heap` | `heap` or `mapped`. |
 | `inkwell.file` | none | The ring file. Required for `mapped`. |
 | `inkwell.sink` | `stdout` | `stdout`, `discard` or `file:<path>`. |
+| `inkwell.file.maxBytes` | none | Roll the log file before it would pass this size. See [Rolling files](#rolling-files). |
+| `inkwell.file.roll` | `none` | `hourly`, `daily` or `none`. |
+| `inkwell.file.maxFiles` | none | Keep at most this many finished files. |
+| `inkwell.file.maxTotalBytes` | none | Keep the finished files plus the active file under this many bytes. |
+| `inkwell.file.maxAgeDays` | none | Delete finished files older than this many days. |
 | `inkwell.stripes` | smallest power of two at or above 2 x cores | Also sets the builder's default. |
 | `inkwell.stripeBytes` | `1048576` | Also sets the builder's default. |
 | `inkwell.windowNanos` | `250000` | Also sets the builder's default. |
@@ -119,10 +124,43 @@ A line logged after `stop()` has returned is discarded. The call returns, it nev
 | Factory | Writes to | Notes |
 |---|---|---|
 | `Sinks.file(Path)` | A file, opened for append and created if missing | No rotation. No `fsync`: the bytes are handed to the operating system. |
+| `Sinks.rollingFile(Path)` | A file that is split by size or time, with old files deleted | Returns a builder. See [Rolling files](#rolling-files). |
 | `Sinks.stdout()` | Standard output, file descriptor 1 | Flushes after every batch. |
 | `Sinks.stream(OutputStream)` | Any stream | Flushes after every batch. `close` flushes but does not close the stream. |
 | `Sinks.all(Sink...)` | Every sink given, in order | For example the console and a file: `Sinks.all(Sinks.stdout(), Sinks.file(path))`. |
 | `Sinks.discard()` | Nowhere | For measuring. |
+
+### Rolling files
+
+```properties
+inkwell.sink=file:logs/application.log
+inkwell.file.maxBytes=104857600
+inkwell.file.roll=daily
+inkwell.file.maxFiles=30
+inkwell.file.maxTotalBytes=5368709120
+inkwell.file.maxAgeDays=14
+```
+
+```java
+Sinks.rollingFile(Path.of("logs/application.log"))
+        .maxBytes(100L << 20)
+        .roll(RollPeriod.DAILY)
+        .maxFiles(30)
+        .maxTotalBytes(5L << 30)
+        .maxAgeDays(14)
+        .build();
+```
+
+With a `file:` sink, setting any `inkwell.file.*` key above turns rolling on. With none set, the file sink behaves as in 0.1.0.
+
+- **The active file keeps its name.** A finished file is renamed to `application.2026-12-07.1.log`: the period it was written in, then an index that counts up within that period. An hourly roll adds the hour, `application.2026-12-07-13.1.log`.
+- **A line is never split across two files.** The file is rolled before a batch that would pass `maxBytes`, so a file can be smaller than the limit by up to one batch. One batch larger than `maxBytes` is written whole into an empty file.
+- **Time is checked when a batch is written.** A process that logs nothing does not roll, and a line stamped just before midnight can land in the next day's file.
+- **Retention runs after each roll** and deletes the oldest finished files until every limit holds. Only files that match the sink's own naming pattern are deleted.
+- **A retention limit needs `maxBytes` or a roll period.** `build()` rejects it otherwise, because no file would ever be finished.
+- **One process per file.** The sink locks the active file and refuses to start when another process holds it.
+- **A failed rename does not stop the output.** The sink keeps writing to the active file, reports the failure once on standard error, and tries again before each later batch.
+- **Not built yet:** compression of finished files, and a second write attempt after a full disk. See the [design](design/file-rotation.md).
 
 A sink is called by the drainer thread only, one batch at a time. To write your own, implement `inkwell.Sink`:
 
