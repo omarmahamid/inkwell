@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.rolling.retention;
 
 import inkwell.internal.rolling.compress.OnceReporter;
 import java.io.IOException;
@@ -12,11 +12,11 @@ import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.List;
 
-final class Retention {
+public final class Retention {
 
-	static final long UNLIMITED_BYTES = Long.MAX_VALUE;
+	public static final long UNLIMITED_BYTES = Long.MAX_VALUE;
 
-	static final int UNLIMITED_COUNT = Integer.MAX_VALUE;
+	public static final int UNLIMITED_COUNT = Integer.MAX_VALUE;
 
 	private final FinishedFiles finished;
 
@@ -30,7 +30,7 @@ final class Retention {
 
 	private final OnceReporter failures;
 
-	Retention(FinishedFiles finished, int maxFiles, long maxTotalBytes, int maxAgeDays, InstantSource time) {
+	public Retention(FinishedFiles finished, int maxFiles, long maxTotalBytes, int maxAgeDays, InstantSource time) {
 		this.finished = finished;
 		this.maxFiles = maxFiles;
 		this.maxTotalBytes = maxTotalBytes;

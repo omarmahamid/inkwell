@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.rolling.retention;
 
 import inkwell.internal.rolling.pattern.FileNamePattern;
 import inkwell.internal.rolling.pattern.FinishedName;
@@ -14,18 +14,18 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 
-final class FinishedFiles {
+public final class FinishedFiles {
 
 	private final FileNamePattern pattern;
 
 	private final Path root;
 
-	FinishedFiles(FileNamePattern pattern, Path root) {
+	public FinishedFiles(FileNamePattern pattern, Path root) {
 		this.pattern = pattern;
 		this.root = root;
 	}
 
-	Path root() {
+	public Path root() {
 		return this.root;
 	}
 
@@ -48,7 +48,7 @@ final class FinishedFiles {
 		return files;
 	}
 
-	int highestIndex(Instant when) throws IOException {
+	public int highestIndex(Instant when) throws IOException {
 		if (!this.pattern.hasIndex()) {
 			return 0;
 		}
@@ -69,7 +69,7 @@ final class FinishedFiles {
 		return highest;
 	}
 
-	int indexToContinueIn(Instant when) throws IOException {
+	public int indexToContinueIn(Instant when) throws IOException {
 		if (!this.pattern.hasIndex()) {
 			return 0;
 		}

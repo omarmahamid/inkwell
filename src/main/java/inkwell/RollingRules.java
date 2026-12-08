@@ -2,6 +2,7 @@ package inkwell;
 
 import inkwell.internal.rolling.compress.CompressionFormat;
 import inkwell.internal.rolling.pattern.FileNamePattern;
+import inkwell.internal.rolling.retention.Retention;
 
 record RollingRules(boolean direct, boolean explicitPattern, RollPeriod roll, String cron, boolean rollOnStart,
 		boolean cleanOnStart, boolean shared, long maxBytes, int maxFiles, long maxTotalBytes, int maxAgeDays) {

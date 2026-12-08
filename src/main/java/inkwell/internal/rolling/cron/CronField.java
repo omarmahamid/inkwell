@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.rolling.cron;
 
 import java.util.ArrayList;
 import java.util.BitSet;

@@ -1,10 +1,10 @@
-package inkwell;
+package inkwell.internal.rolling.retention;
 
 import inkwell.internal.rolling.compress.Compressor;
 import java.io.IOException;
 import java.nio.file.Path;
 
-final class FinishedFileKeeper {
+public final class FinishedFileKeeper {
 
 	private final FinishedFiles finished;
 
@@ -12,13 +12,13 @@ final class FinishedFileKeeper {
 
 	private final Compressor compressor;
 
-	FinishedFileKeeper(FinishedFiles finished, Retention retention, Compressor compressor) {
+	public FinishedFileKeeper(FinishedFiles finished, Retention retention, Compressor compressor) {
 		this.finished = finished;
 		this.retention = retention;
 		this.compressor = compressor;
 	}
 
-	void start(Path current, long currentBytes, boolean cleanOnStart) throws IOException {
+	public void start(Path current, long currentBytes, boolean cleanOnStart) throws IOException {
 		if (this.compressor != null) {
 			this.finished.deleteStaleTemporaries();
 			for (var file : this.finished.list()) {
@@ -32,14 +32,14 @@ final class FinishedFileKeeper {
 		}
 	}
 
-	void afterRoll(Path rolled, Path current, long currentBytes) {
+	public void afterRoll(Path rolled, Path current, long currentBytes) {
 		this.retention.apply(current, currentBytes);
 		if (this.compressor != null) {
 			this.compressor.submit(rolled);
 		}
 	}
 
-	void close() {
+	public void close() {
 		if (this.compressor != null) {
 			this.compressor.close();
 		}

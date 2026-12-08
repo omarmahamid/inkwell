@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.rolling.cron;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -10,7 +10,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Optional;
 
-final class CronExpression {
+public final class CronExpression {
 
 	private static final int FIRST_YEAR = 1970;
 
@@ -59,14 +59,14 @@ final class CronExpression {
 		}
 	}
 
-	static CronExpression parse(String expression) {
+	public static CronExpression parse(String expression) {
 		if (expression == null || expression.isBlank()) {
 			throw new IllegalArgumentException("The cron expression can not be empty");
 		}
 		return new CronExpression(expression);
 	}
 
-	Optional<Instant> firstAfter(Instant instant, ZoneId zone) {
+	public Optional<Instant> firstAfter(Instant instant, ZoneId zone) {
 		var preferredOffset = zone.getRules().getOffset(instant);
 		var from = LocalDateTime.ofInstant(instant, zone).truncatedTo(ChronoUnit.SECONDS).plusSeconds(1);
 		for (var attempt = 0; attempt < ATTEMPTS; attempt++) {

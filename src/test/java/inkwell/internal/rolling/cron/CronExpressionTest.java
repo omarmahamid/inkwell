@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.rolling.cron;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

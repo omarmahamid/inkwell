@@ -1,5 +1,6 @@
 package inkwell;
 
+import inkwell.internal.rolling.cron.CronExpression;
 import java.time.Instant;
 import java.time.ZoneId;
 

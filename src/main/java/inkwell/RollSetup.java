@@ -1,6 +1,8 @@
 package inkwell;
 
 import inkwell.internal.rolling.pattern.FileNamePattern;
+import inkwell.internal.rolling.retention.FinishedFileKeeper;
+import inkwell.internal.rolling.retention.FinishedFiles;
 import java.nio.file.Path;
 import java.time.InstantSource;
 

@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.rolling.retention;
 
 import java.nio.file.Path;
 import java.time.Instant;

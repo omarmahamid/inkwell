@@ -2,8 +2,12 @@ package inkwell;
 
 import inkwell.internal.rolling.compress.CompressionFormat;
 import inkwell.internal.rolling.compress.Compressor;
+import inkwell.internal.rolling.cron.CronExpression;
 import inkwell.internal.rolling.pattern.FileNamePattern;
 import inkwell.internal.rolling.pattern.RollPeriodDatePattern;
+import inkwell.internal.rolling.retention.FinishedFileKeeper;
+import inkwell.internal.rolling.retention.FinishedFiles;
+import inkwell.internal.rolling.retention.Retention;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
