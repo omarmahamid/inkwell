@@ -87,7 +87,7 @@ class SeparateProcessTest {
 				"inkwell.file.maxFiles=1000",
 				"inkwell.pattern=%msg%n"));
 
-		var killed = run(directory, List.of(), "lines", Long.toString(LINES), "halt");
+		var killed = run(directory, List.of(), "pausing", Long.toString(LINES), "halt");
 		var restarted = run(directory, List.of(), "lines", "0", "stop");
 
 		assertThat(killed.exit()).isZero();
@@ -108,7 +108,7 @@ class SeparateProcessTest {
 				"inkwell.file.compress=gzip",
 				"inkwell.pattern=%msg%n"));
 
-		var killed = run(directory, List.of(), "lines", Long.toString(LINES), "halt");
+		var killed = run(directory, List.of(), "pausing", Long.toString(LINES), "halt");
 		var restarted = run(directory, List.of(), "lines", "0", "stop");
 
 		assertThat(killed.exit()).isZero();

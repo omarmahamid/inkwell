@@ -33,6 +33,19 @@ public final class ChildApplication {
 				}
 				factory.stop();
 			}
+			case "pausing" -> {
+				var count = Long.parseLong(args[1]);
+				for (var i = 0L; i < count; i++) {
+					logger.info("line {} end", i);
+					if (i == count / 2) {
+						LockSupport.parkNanos(200_000_000L);
+					}
+				}
+				if (args[2].equals("halt")) {
+					Runtime.getRuntime().halt(0);
+				}
+				factory.stop();
+			}
 			case "tagged" -> {
 				var token = args[1];
 				var count = Long.parseLong(args[2]);
