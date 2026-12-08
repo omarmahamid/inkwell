@@ -1,21 +1,21 @@
-package inkwell;
+package inkwell.internal.format;
 
 import java.nio.charset.StandardCharsets;
 
-record ThreadContext(String threadName, byte[] threadNameBytes, String[] keys, String[] values, byte[] mdcBytes, byte[] scratch, LineCache lines) {
+public record ThreadContext(String threadName, byte[] threadNameBytes, String[] keys, String[] values, byte[] mdcBytes, byte[] scratch, LineCache lines) {
 
 	private static final String[] NONE = new String[0];
 
-	static ThreadContext of(Thread thread) {
+	public static ThreadContext of(Thread thread) {
 		var name = thread.getName();
 		return new ThreadContext(name, name.getBytes(StandardCharsets.UTF_8), NONE, NONE, new byte[0], new byte[1024], new LineCache());
 	}
 
-	ThreadContext renamed(String name) {
+	public ThreadContext renamed(String name) {
 		return new ThreadContext(name, name.getBytes(StandardCharsets.UTF_8), this.keys, this.values, this.mdcBytes, this.scratch, new LineCache());
 	}
 
-	ThreadContext withMdc(String[] keys, String[] values) {
+	public ThreadContext withMdc(String[] keys, String[] values) {
 		var text = new StringBuilder();
 		for (var i = 0; i < keys.length; i++) {
 			if (i > 0) {
@@ -26,12 +26,12 @@ record ThreadContext(String threadName, byte[] threadNameBytes, String[] keys, S
 		return new ThreadContext(this.threadName, this.threadNameBytes, keys, values, text.toString().getBytes(StandardCharsets.UTF_8), this.scratch, new LineCache());
 	}
 
-	String get(String key) {
+	public String get(String key) {
 		var index = indexOf(key);
 		return index < 0 ? null : this.values[index];
 	}
 
-	ThreadContext put(String key, String value) {
+	public ThreadContext put(String key, String value) {
 		var index = indexOf(key);
 		if (index >= 0) {
 			var values = this.values.clone();
@@ -45,7 +45,7 @@ record ThreadContext(String threadName, byte[] threadNameBytes, String[] keys, S
 		return withMdc(keys, values);
 	}
 
-	ThreadContext remove(String key) {
+	public ThreadContext remove(String key) {
 		var index = indexOf(key);
 		if (index < 0) {
 			return this;

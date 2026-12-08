@@ -1,5 +1,6 @@
 package inkwell;
 
+import inkwell.internal.format.PatternLayout;
 import inkwell.internal.ring.Recovery;
 import inkwell.internal.ring.Ring;
 import java.io.IOException;

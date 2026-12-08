@@ -1,4 +1,4 @@
-package inkwell;
+package inkwell.internal.format;
 
 import java.time.Instant;
 import java.time.LocalDateTime;

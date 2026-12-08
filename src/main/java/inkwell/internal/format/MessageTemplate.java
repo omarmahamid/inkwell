@@ -1,13 +1,13 @@
-package inkwell;
+package inkwell.internal.format;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 
-record MessageTemplate(String source, byte[][] parts, int length) {
+public record MessageTemplate(String source, byte[][] parts, int length) {
 
 	private static final byte[] NULL_TEXT = "null".getBytes(StandardCharsets.US_ASCII);
 
-	static MessageTemplate compile(String source) {
+	public static MessageTemplate compile(String source) {
 		var parts = new ArrayList<byte[]>();
 		var from = 0;
 		var brace = source.indexOf("{}");

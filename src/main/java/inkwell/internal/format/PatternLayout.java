@@ -1,11 +1,11 @@
-package inkwell;
+package inkwell.internal.format;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
 
-final class PatternLayout {
+public final class PatternLayout {
 
 	private static final int LITERAL = 0;
 
@@ -99,7 +99,7 @@ final class PatternLayout {
 		this.datesWidth = datesWidth;
 	}
 
-	static PatternLayout compile(String pattern) {
+	public static PatternLayout compile(String pattern) {
 		var ops = new ArrayList<Integer>();
 		var literals = new ArrayList<byte[]>();
 		var targets = new ArrayList<Integer>();
@@ -184,7 +184,7 @@ final class PatternLayout {
 		return rest.substring(0, end);
 	}
 
-	int lineBound(ThreadContext context, int level, byte[] logger, int messageBound) {
+	public int lineBound(ThreadContext context, int level, byte[] logger, int messageBound) {
 		var lines = lines(context, level, logger);
 		return lines.ends()[this.callOps.length] + this.datesWidth + this.messages * messageBound;
 	}
@@ -197,7 +197,7 @@ final class PatternLayout {
 		return lines;
 	}
 
-	int format(byte[] out, int start, int level, byte[] logger, ThreadContext context, Object template, int argCount, Object a, Object b, Object[] more) {
+	public int format(byte[] out, int start, int level, byte[] logger, ThreadContext context, Object template, int argCount, Object a, Object b, Object[] more) {
 		var lines = lines(context, level, logger);
 		var bytes = lines.bytes();
 		var ends = lines.ends();
@@ -301,7 +301,7 @@ final class PatternLayout {
 		return at + length;
 	}
 
-	void stamp(byte[] out, LineCache lines, long epochNanos) {
+	public void stamp(byte[] out, LineCache lines, long epochNanos) {
 		var millis = epochNanos / 1_000_000L;
 		var dateAt = lines.dateAt();
 		for (var i = 0; i < this.dateSeparators.length; i++) {

@@ -1,6 +1,6 @@
-package inkwell;
+package inkwell.internal.format;
 
-final class LineCache {
+public final class LineCache {
 
 	private PatternLayout layout;
 
