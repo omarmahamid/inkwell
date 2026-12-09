@@ -132,8 +132,36 @@ Every key works in `inkwell.properties` and as a `-D` flag.
 | `inkwell.stripes` | smallest power of two at or above 2 x cores | Number of stripes |
 | `inkwell.stripeBytes` | `1048576` | Bytes per stripe |
 | `inkwell.windowNanos` | `250000` | How long a line is held back so earlier lines from other threads are written first |
+| `inkwell.format` | `text` | `json` writes one JSON object per line |
+| `inkwell.json.time` | `iso` | `epochMillis` writes the time as a number |
+| `inkwell.json.level` | `upper` | `lower` writes `info` in place of `INFO` |
+| `inkwell.json.omit` | none | Built-in fields to leave out: `time`, `level`, `thread`, `logger`, `mdc` |
+| `inkwell.json.name.<field>` | the field's own name | Renames `time`, `level`, `thread`, `logger`, `message`, `error` or `stack` |
+| `inkwell.json.field.<name>` | none | A field with a fixed value on every line |
 
 Full reference: [Configuration](docs/configuration.md).
+
+</details>
+
+<details>
+<summary><b>JSON lines and typed fields</b></summary>
+
+```properties
+inkwell.format=json
+inkwell.json.time=epochMillis
+inkwell.json.field.service=orders
+```
+
+```java
+Events.info(logger).i64("order", 42).str("user", "alice").log("order placed");
+logger.atInfo().addKeyValue("order", 42).log("order placed");
+```
+
+```
+{"time":1796790453992,"level":"INFO","thread":"main","logger":"com.example.Orders","service":"orders","order":42,"user":"alice","message":"order placed"}
+```
+
+`Events` writes typed fields with no allocation. SLF4J's `atInfo().addKeyValue(...)` works without importing Inkwell. Field names, left-out fields and the level case are configurable: [JSON lines](docs/configuration.md#json-lines).
 
 </details>
 
@@ -278,7 +306,7 @@ Version 0.2.0 is being built on `main`.
 | File rotation and retention | Built: name patterns, size, period and cron rolls, compression, retention and shared files. See [Rolling files](docs/configuration.md#rolling-files) |
 | Overload policy: drop or bounded wait when the ring is full | [Designed](docs/design/overload-policy.md), not built |
 | Level changes at runtime | [Designed](docs/design/runtime-levels.md), not built |
-| JSON output | Planned, no design yet |
+| JSON output and typed fields | Built: `inkwell.format=json` and typed fields without allocation. See the [design and its results](docs/design/structured-output.md#17-what-was-built-and-measured) |
 | Spring Boot `logging.*` support | Planned, no design yet |
 
 ## Documentation

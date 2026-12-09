@@ -1,6 +1,7 @@
 package inkwell;
 
 import inkwell.internal.engine.EngineSettings;
+import inkwell.internal.format.JsonSettings;
 import inkwell.internal.rolling.FileSinkProperties;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -13,6 +14,10 @@ import org.slf4j.event.Level;
 public final class InkwellConfig {
 
 	private static final String LOGGER_LEVEL_PREFIX = "inkwell.level.";
+
+	private static final String JSON_NAME_PREFIX = "inkwell.json.name.";
+
+	private static final String JSON_FIELD_PREFIX = "inkwell.json.field.";
 
 	private final RingKind ring;
 
@@ -27,6 +32,10 @@ public final class InkwellConfig {
 	private final Level level;
 
 	private final String pattern;
+
+	private final LineFormat format;
+
+	private final JsonSettings json;
 
 	private final long orderingWindowNanos;
 
@@ -54,6 +63,10 @@ public final class InkwellConfig {
 		this.sink = builder.sink;
 		this.level = builder.level;
 		this.pattern = builder.pattern;
+		this.format = builder.format;
+		this.json = builder.format == LineFormat.JSON
+				? new JsonSettings(builder.jsonTime == JsonTime.EPOCH_MILLIS, builder.jsonLowerCaseLevels, builder.jsonNames, builder.jsonOmitted, builder.jsonConstants)
+				: null;
 		this.orderingWindowNanos = builder.orderingWindowNanos;
 		this.loggerLevels = Collections.unmodifiableMap(new HashMap<>(builder.loggerLevels));
 		this.shutdownHook = builder.shutdownHook;
@@ -86,6 +99,31 @@ public final class InkwellConfig {
 		var pattern = properties.getProperty("inkwell.pattern");
 		if (pattern != null) {
 			builder.pattern(pattern);
+		}
+		var format = properties.getProperty("inkwell.format");
+		if (format != null) {
+			builder.format(formatOf(format));
+		}
+		var jsonTime = properties.getProperty("inkwell.json.time");
+		if (jsonTime != null) {
+			builder.jsonTime(jsonTimeOf(jsonTime));
+		}
+		var levelCase = properties.getProperty("inkwell.json.level");
+		if (levelCase != null) {
+			builder.jsonLowerCaseLevels(lowerCaseOf(levelCase));
+		}
+		var omit = properties.getProperty("inkwell.json.omit");
+		if (omit != null && !omit.isBlank()) {
+			for (var field : omit.split(",")) {
+				builder.jsonOmit(jsonFieldOf(field));
+			}
+		}
+		for (var name : new java.util.TreeSet<>(properties.stringPropertyNames())) {
+			if (name.startsWith(JSON_NAME_PREFIX)) {
+				builder.jsonName(jsonFieldOf(name.substring(JSON_NAME_PREFIX.length())), properties.getProperty(name).trim());
+			} else if (name.startsWith(JSON_FIELD_PREFIX)) {
+				builder.jsonField(name.substring(JSON_FIELD_PREFIX.length()), properties.getProperty(name));
+			}
 		}
 		var level = properties.getProperty("inkwell.level");
 		if (level != null) {
@@ -170,8 +208,46 @@ public final class InkwellConfig {
 		return this.shutdownHook;
 	}
 
+	private static boolean lowerCaseOf(String text) {
+		return switch (text.trim()) {
+			case "lower" -> true;
+			case "upper" -> false;
+			default -> throw new IllegalArgumentException("The JSON level case must be upper or lower, got " + text);
+		};
+	}
+
+	private static JsonField jsonFieldOf(String text) {
+		return switch (text.trim()) {
+			case "time" -> JsonField.TIME;
+			case "level" -> JsonField.LEVEL;
+			case "thread" -> JsonField.THREAD;
+			case "logger" -> JsonField.LOGGER;
+			case "mdc" -> JsonField.MDC;
+			case "message" -> JsonField.MESSAGE;
+			case "error" -> JsonField.ERROR;
+			case "stack" -> JsonField.STACK;
+			default -> throw new IllegalArgumentException("The JSON field must be one of time, level, thread, logger, mdc, message, error, stack, got " + text);
+		};
+	}
+
+	private static LineFormat formatOf(String text) {
+		return switch (text.trim().toLowerCase(Locale.ROOT)) {
+			case "text" -> LineFormat.TEXT;
+			case "json" -> LineFormat.JSON;
+			default -> throw new IllegalArgumentException("The format must be text or json, got " + text);
+		};
+	}
+
+	private static JsonTime jsonTimeOf(String text) {
+		return switch (text.trim()) {
+			case "iso" -> JsonTime.ISO;
+			case "epochMillis" -> JsonTime.EPOCH_MILLIS;
+			default -> throw new IllegalArgumentException("The JSON time must be iso or epochMillis, got " + text);
+		};
+	}
+
 	EngineSettings engineSettings() {
-		return new EngineSettings(this.ring, this.ringFile, this.stripes, this.stripeBytes, this.sink, this.pattern, this.orderingWindowNanos);
+		return new EngineSettings(this.ring, this.ringFile, this.stripes, this.stripeBytes, this.sink, this.pattern, this.orderingWindowNanos, this.json);
 	}
 
 	public static final class Builder {
@@ -189,6 +265,18 @@ public final class InkwellConfig {
 		private Level level = Level.INFO;
 
 		private String pattern = "%d{ISO8601} [%thread] %-5level %logger %X - %msg%n";
+
+		private LineFormat format = LineFormat.TEXT;
+
+		private JsonTime jsonTime = JsonTime.ISO;
+
+		private boolean jsonLowerCaseLevels;
+
+		private final Map<JsonField, String> jsonNames = new java.util.EnumMap<>(JsonField.class);
+
+		private final java.util.Set<JsonField> jsonOmitted = java.util.EnumSet.noneOf(JsonField.class);
+
+		private final Map<String, String> jsonConstants = new java.util.LinkedHashMap<>();
 
 		private long orderingWindowNanos = Long.getLong("inkwell.windowNanos", 250_000L);
 
@@ -266,6 +354,48 @@ public final class InkwellConfig {
 				throw new IllegalArgumentException("The pattern can not be empty");
 			}
 			this.pattern = pattern;
+			return this;
+		}
+
+		public Builder format(LineFormat format) {
+			if (format == null) {
+				throw new IllegalArgumentException("The line format can not be null");
+			}
+			this.format = format;
+			return this;
+		}
+
+		public Builder jsonTime(JsonTime jsonTime) {
+			if (jsonTime == null) {
+				throw new IllegalArgumentException("The JSON time can not be null");
+			}
+			this.jsonTime = jsonTime;
+			return this;
+		}
+
+		public Builder jsonName(JsonField field, String name) {
+			if (field == null || name == null) {
+				throw new IllegalArgumentException("The JSON field and its name can not be null");
+			}
+			this.jsonNames.put(field, name);
+			return this;
+		}
+
+		public Builder jsonOmit(JsonField... fields) {
+			this.jsonOmitted.addAll(java.util.List.of(fields));
+			return this;
+		}
+
+		public Builder jsonLowerCaseLevels(boolean lowerCase) {
+			this.jsonLowerCaseLevels = lowerCase;
+			return this;
+		}
+
+		public Builder jsonField(String name, String value) {
+			if (name == null || value == null) {
+				throw new IllegalArgumentException("A constant JSON field needs a name and a value");
+			}
+			this.jsonConstants.put(name, value);
 			return this;
 		}
 

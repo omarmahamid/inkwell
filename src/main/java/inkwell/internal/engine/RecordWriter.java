@@ -1,7 +1,10 @@
 package inkwell.internal.engine;
 
+import inkwell.internal.format.JsonLayout;
+import inkwell.internal.format.JsonLine;
 import inkwell.internal.format.MessageTemplate;
 import inkwell.internal.format.PatternLayout;
+import inkwell.internal.format.TextCache;
 import inkwell.internal.ring.RecordLayout;
 import inkwell.internal.ring.Ring;
 import java.lang.foreign.MemorySegment;
@@ -16,6 +19,8 @@ public final class RecordWriter {
 	private static final VarHandle INT_AT = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.nativeOrder());
 
 	private static final VarHandle LONG_AT = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.nativeOrder());
+
+	private static final int ABANDONED_AFTER = 1000;
 
 	private final Ring ring;
 
@@ -33,17 +38,135 @@ public final class RecordWriter {
 
 	private final MessageTemplate[] templates = new MessageTemplate[256];
 
-	RecordWriter(Ring ring, Clock clock, InkwellMdcAdapter mdc, PatternLayout layout) {
+	private final JsonLayout json;
+
+	private final TextCache keys = TextCache.ofKeys();
+
+	private final TextCache messages;
+
+	private final byte[] messageKey;
+
+	RecordWriter(Ring ring, Clock clock, InkwellMdcAdapter mdc, PatternLayout layout, JsonLayout json) {
 		this.ring = ring;
 		this.clock = clock;
 		this.mdc = mdc;
 		this.layout = layout;
+		this.json = json;
+		this.messageKey = json == null ? null : json.messageKey();
+		this.messages = json == null ? null : TextCache.ofMessages(this.messageKey);
 		this.segment = ring.segment();
 		this.stripeMask = ring.stripes() - 1;
 		this.largestRecord = (int) (ring.stripeBytes() / 2);
 	}
 
+	public boolean json() {
+		return this.json != null;
+	}
+
+	public JsonEvent event(int level, byte[] logger) {
+		var context = this.mdc.context();
+		var line = context.json();
+		if (line.open() && line.staleBegin() <= ABANDONED_AFTER) {
+			var nested = new JsonLine();
+			nested.begin(this.json, context, level, logger, new byte[context.scratch().length], RecordLayout.PAYLOAD);
+			return new JsonEvent(this, nested);
+		}
+		var event = (JsonEvent) line.attachment();
+		if (event == null) {
+			event = new JsonEvent(this, line);
+			line.attach(event);
+		} else if (line.open()) {
+			event.clear();
+		}
+		line.begin(this.json, context, level, logger, context.scratch(), RecordLayout.PAYLOAD);
+		return event;
+	}
+
+	byte[] errorKey() {
+		return this.json.errorKey();
+	}
+
+	byte[] stackKey() {
+		return this.json.stackKey();
+	}
+
+	byte[] keyBytes(String key) {
+		return this.keys.find(key);
+	}
+
+	void message(JsonLine line, String template, int argCount, Object[] arguments) {
+		if (template == null) {
+			return;
+		}
+		if (argCount > 0) {
+			templated(line, template, argCount, null, null, arguments);
+			return;
+		}
+		var cached = this.messages.find(template);
+		if (cached != null) {
+			line.bytes(cached);
+			return;
+		}
+		line.bytes(this.messageKey);
+		line.stringValue(template);
+	}
+
+	void commit(JsonLine line) {
+		var end = line.finish();
+		if (end > this.largestRecord) {
+			end = line.replaceWithTooLarge(end - RecordLayout.PAYLOAD);
+		}
+		var r = line.buffer();
+		r[RecordLayout.KIND] = Ring.KIND_LOG;
+		INT_AT.set(r, RecordLayout.TEXT_LENGTH, end - RecordLayout.PAYLOAD);
+		var aligned = RecordLayout.aligned(end);
+		var record = this.ring.claim(stripeOf(Thread.currentThread()), aligned);
+		if (record == Ring.NO_SPACE) {
+			return;
+		}
+		var timestamp = this.clock.now();
+		line.stamp(timestamp);
+		LONG_AT.set(r, RecordLayout.TIMESTAMP, timestamp);
+		MemorySegment.copy(r, Integer.BYTES, this.segment, ValueLayout.JAVA_BYTE, record + Integer.BYTES, aligned - Integer.BYTES);
+		this.ring.commit(record, aligned);
+	}
+
+	private void templated(JsonLine line, String template, int argCount, Object first, Object second, Object[] rest) {
+		var compiled = compiled(template);
+		var a = normalized(rest != null ? rest[0] : first);
+		var b = argCount > 1 ? normalized(rest != null ? rest[1] : second) : null;
+		Object[] more = null;
+		var bound = compiled.length() + textBound(a);
+		if (argCount > 1) {
+			bound += textBound(b);
+		}
+		if (argCount > 2) {
+			more = new Object[argCount - 2];
+			for (var i = 2; i < argCount; i++) {
+				more[i - 2] = normalized(rest[i]);
+				bound += textBound(more[i - 2]);
+			}
+		}
+		line.bytes(this.messageKey);
+		line.templateValue(compiled, bound, argCount, a, b, more);
+	}
+
+	private void writeJson(int level, byte[] logger, String template, int argCount, Object first, Object second, Object[] rest) {
+		var event = event(level, logger);
+		var line = event.line();
+		if (template != null && argCount > 0) {
+			templated(line, template, argCount, first, second, rest);
+		} else {
+			message(line, template, 0, null);
+		}
+		commit(line);
+	}
+
 	public void write(int level, byte[] logger, String template, int argCount, Object first, Object second, Object[] rest) {
+		if (this.json != null) {
+			writeJson(level, logger, template, argCount, first, second, rest);
+			return;
+		}
 		var context = this.mdc.context();
 		var templateText = argCount > 0 ? compiled(template) : textOf(template);
 		var a = argCount > 0 ? normalized(rest != null ? rest[0] : first) : null;

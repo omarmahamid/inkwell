@@ -1,0 +1,28 @@
+# Escape scan experiment for docs/design/structured-output.md
+# Apple M5, JDK 25.0.4, JMH 1.37, 1 fork, 3 x 1 s warm-up, 5 x 1 s measured, --add-modules jdk.incubator.vector
+# vector species: Species[byte, 16, S_128_BIT]; 1-minute load 4.3 before, 5.0 after
+Benchmark                     (length)  Mode  Cnt   Score   Error  Units
+EscapeScan.copyOnly                 16  avgt    5   1.612 ± 0.157  ns/op
+EscapeScan.copyOnly                 64  avgt    5   1.923 ± 0.267  ns/op
+EscapeScan.copyOnly                256  avgt    5   3.955 ± 0.640  ns/op
+EscapeScan.copyThenScalar           16  avgt    5   7.494 ± 0.137  ns/op
+EscapeScan.copyThenScalar           64  avgt    5  19.629 ± 1.593  ns/op
+EscapeScan.copyThenScalar          256  avgt    5  72.189 ± 5.334  ns/op
+EscapeScan.copyThenSwar8            16  avgt    5   4.188 ± 0.760  ns/op
+EscapeScan.copyThenSwar8            64  avgt    5  11.182 ± 1.450  ns/op
+EscapeScan.copyThenSwar8           256  avgt    5  38.095 ± 0.812  ns/op
+EscapeScan.copyThenVectorApi        16  avgt    5   3.510 ± 0.811  ns/op
+EscapeScan.copyThenVectorApi        64  avgt    5   4.830 ± 1.005  ns/op
+EscapeScan.copyThenVectorApi       256  avgt    5  11.418 ± 2.544  ns/op
+EscapeScan.scalarChars              16  avgt    5   6.839 ± 1.234  ns/op
+EscapeScan.scalarChars              64  avgt    5  23.213 ± 0.459  ns/op
+EscapeScan.scalarChars             256  avgt    5  90.056 ± 2.034  ns/op
+EscapeScan.scanOnlyScalar           16  avgt    5   5.602 ± 0.070  ns/op
+EscapeScan.scanOnlyScalar           64  avgt    5  20.452 ± 2.568  ns/op
+EscapeScan.scanOnlyScalar          256  avgt    5  77.536 ± 3.390  ns/op
+EscapeScan.scanOnlySwar8            16  avgt    5   2.424 ± 2.674  ns/op
+EscapeScan.scanOnlySwar8            64  avgt    5   8.526 ± 0.200  ns/op
+EscapeScan.scanOnlySwar8           256  avgt    5  35.477 ± 0.602  ns/op
+EscapeScan.scanOnlyVectorApi        16  avgt    5   1.410 ± 0.720  ns/op
+EscapeScan.scanOnlyVectorApi        64  avgt    5   2.342 ± 0.215  ns/op
+EscapeScan.scanOnlyVectorApi       256  avgt    5   6.901 ± 0.426  ns/op

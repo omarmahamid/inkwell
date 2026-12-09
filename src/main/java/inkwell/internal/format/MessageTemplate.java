@@ -61,28 +61,8 @@ public record MessageTemplate(String source, byte[][] parts, int length) {
 		};
 	}
 
-	private static int writeLong(long value, byte[] out, int at) {
-		if (value == Long.MIN_VALUE) {
-			var text = Long.toString(value).getBytes(StandardCharsets.US_ASCII);
-			System.arraycopy(text, 0, out, at, text.length);
-			return at + text.length;
-		}
-		var position = at;
-		var remaining = value;
-		if (remaining < 0) {
-			out[position++] = '-';
-			remaining = -remaining;
-		}
-		var digits = 1;
-		for (var probe = remaining; probe >= 10; probe /= 10) {
-			digits++;
-		}
-		var end = position + digits;
-		for (var p = end - 1; p >= position; p--) {
-			out[p] = (byte) ('0' + remaining % 10);
-			remaining /= 10;
-		}
-		return end;
+	static int writeLong(long value, byte[] out, int at) {
+		return Digits.writeLong(value, out, at);
 	}
 
 }

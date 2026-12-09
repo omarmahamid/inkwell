@@ -28,7 +28,7 @@ None known. Two hangs listed here earlier are fixed and covered by tests:
 | Finished log files on another volume | A roll renames the file, and there is no copy fallback. See [Rolling files](configuration.md#rolling-files) |
 | Reconfiguration at runtime | Configuration and levels are read once, at first use. [Level changes are designed for 0.2.0](design/runtime-levels.md) |
 | A Spring Boot `LoggingSystem` | `logging.level.*` and the other `logging.*` properties do not reach Inkwell |
-| JSON output | Text lines only |
+| Fields in text lines | In text lines, fields go through SLF4J's own event builder, which writes `key=value` in front of the message and boxes numbers. No pattern word places them. See [what is left](design/structured-output.md#what-is-left) |
 | More pattern words | See the [supported list](configuration.md#pattern) |
 | Markers | Accepted and ignored |
 | A drop policy | Inkwell always blocks when full. [Designed for 0.2.0](design/overload-policy.md) |

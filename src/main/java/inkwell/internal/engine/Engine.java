@@ -2,6 +2,7 @@ package inkwell.internal.engine;
 
 import inkwell.RingKind;
 import inkwell.Sink;
+import inkwell.internal.format.JsonLayout;
 import inkwell.internal.format.PatternLayout;
 import inkwell.internal.ring.Recovery;
 import inkwell.internal.ring.Ring;
@@ -31,7 +32,7 @@ public final class Engine {
 				: Ring.heap(settings.stripes(), settings.stripeBytes());
 		this.recovered = recoverPreviousRun(this.ring, settings.sink());
 		this.ring.writeFreshHeader();
-		this.writer = new RecordWriter(this.ring, clock, mdc, layout);
+		this.writer = new RecordWriter(this.ring, clock, mdc, layout, settings.json() == null ? null : new JsonLayout(settings.json()));
 		this.drainer = new Drainer(this.ring, clock, settings.sink(), settings.orderingWindowNanos());
 		this.drainerThread = Thread.ofPlatform().name("inkwell-drainer").daemon(true).unstarted(this.drainer);
 	}

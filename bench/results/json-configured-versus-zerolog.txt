@@ -1,0 +1,28 @@
+# Configured JSON line against zerolog, for docs/design/structured-output.md section 17
+# inkwell-json-lean: inkwell.json.omit=thread,logger and inkwell.json.level=lower, so the line has the fields of zerolog's line
+load before: 10.18 7.28 6.04
+RESULT json cpu_ns_per_line=52.7 wall_ns_per_line=59.6 bytes_per_line=0.00
+RESULT json-lean cpu_ns_per_line=60.5 wall_ns_per_line=60.6 bytes_per_line=0.00
+RESULT text cpu_ns_per_line=99.3 wall_ns_per_line=119.4 bytes_per_line=24.00
+RESULT json cpu_ns_per_line=49.9 wall_ns_per_line=50.3 bytes_per_line=0.00
+RESULT json-lean cpu_ns_per_line=49.4 wall_ns_per_line=49.6 bytes_per_line=0.00
+RESULT text cpu_ns_per_line=57.2 wall_ns_per_line=62.0 bytes_per_line=24.00
+RESULT json cpu_ns_per_line=53.6 wall_ns_per_line=53.9 bytes_per_line=0.00
+RESULT json-lean cpu_ns_per_line=50.8 wall_ns_per_line=53.3 bytes_per_line=0.00
+RESULT text cpu_ns_per_line=69.2 wall_ns_per_line=69.3 bytes_per_line=24.00
+RESULT json cpu_ns_per_line=50.5 wall_ns_per_line=50.6 bytes_per_line=0.00
+RESULT json-lean cpu_ns_per_line=50.2 wall_ns_per_line=50.2 bytes_per_line=0.00
+RESULT text cpu_ns_per_line=69.8 wall_ns_per_line=69.9 bytes_per_line=24.00
+RESULT json cpu_ns_per_line=48.6 wall_ns_per_line=48.6 bytes_per_line=0.00
+RESULT json-lean cpu_ns_per_line=49.0 wall_ns_per_line=49.3 bytes_per_line=0.00
+RESULT text cpu_ns_per_line=77.8 wall_ns_per_line=85.0 bytes_per_line=24.00
+
+Lines per second written to a file (millions), median of 5 runs of 2000000 lines
+
+setup                  1 thread(s)   4 thread(s)   8 thread(s)
+inkwell-json                 15.46         16.22         18.24
+inkwell-json-lean            19.86         16.01         17.84
+zerolog-buffered              9.05          5.28          4.74
+zerolog-buffered-1m           9.08          5.22          4.69
+
+Every run wrote every line (checked by counting the lines in the file).

@@ -2,17 +2,17 @@ package inkwell.internal.format;
 
 import java.nio.charset.StandardCharsets;
 
-public record ThreadContext(String threadName, byte[] threadNameBytes, String[] keys, String[] values, byte[] mdcBytes, byte[] scratch, LineCache lines) {
+public record ThreadContext(String threadName, byte[] threadNameBytes, String[] keys, String[] values, byte[] mdcBytes, byte[] scratch, LineCache lines, JsonLine json) {
 
 	private static final String[] NONE = new String[0];
 
 	public static ThreadContext of(Thread thread) {
 		var name = thread.getName();
-		return new ThreadContext(name, name.getBytes(StandardCharsets.UTF_8), NONE, NONE, new byte[0], new byte[1024], new LineCache());
+		return new ThreadContext(name, name.getBytes(StandardCharsets.UTF_8), NONE, NONE, new byte[0], new byte[1024], new LineCache(), new JsonLine());
 	}
 
 	public ThreadContext renamed(String name) {
-		return new ThreadContext(name, name.getBytes(StandardCharsets.UTF_8), this.keys, this.values, this.mdcBytes, this.scratch, new LineCache());
+		return new ThreadContext(name, name.getBytes(StandardCharsets.UTF_8), this.keys, this.values, this.mdcBytes, this.scratch, new LineCache(), this.json);
 	}
 
 	public ThreadContext withMdc(String[] keys, String[] values) {
@@ -23,7 +23,7 @@ public record ThreadContext(String threadName, byte[] threadNameBytes, String[] 
 			}
 			text.append(keys[i]).append('=').append(values[i]);
 		}
-		return new ThreadContext(this.threadName, this.threadNameBytes, keys, values, text.toString().getBytes(StandardCharsets.UTF_8), this.scratch, new LineCache());
+		return new ThreadContext(this.threadName, this.threadNameBytes, keys, values, text.toString().getBytes(StandardCharsets.UTF_8), this.scratch, new LineCache(), this.json);
 	}
 
 	public String get(String key) {

@@ -1,5 +1,6 @@
 package inkwell.internal.slf4j;
 
+import inkwell.Event;
 import inkwell.internal.engine.RecordWriter;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -8,6 +9,7 @@ import org.slf4j.Marker;
 import org.slf4j.event.Level;
 import org.slf4j.helpers.LegacyAbstractLogger;
 import org.slf4j.helpers.MessageFormatter;
+import org.slf4j.spi.LoggingEventBuilder;
 
 public final class InkwellLogger extends LegacyAbstractLogger {
 
@@ -119,6 +121,19 @@ public final class InkwellLogger extends LegacyAbstractLogger {
 	}
 
 	@Override
+	public LoggingEventBuilder makeLoggingEventBuilder(Level level) {
+		return this.writer.json() ? this.writer.event(level.toInt() / 10, this.nameBytes) : super.makeLoggingEventBuilder(level);
+	}
+
+	public Event event(Level level) {
+		var index = level.toInt() / 10;
+		if (index < this.threshold) {
+			return NoEvent.INSTANCE;
+		}
+		return this.writer.json() ? this.writer.event(index, this.nameBytes) : new BuilderEvent(super.makeLoggingEventBuilder(level));
+	}
+
+	@Override
 	protected void handleNormalizedLoggingCall(Level level, Marker marker, String format, Object[] arguments, Throwable throwable) {
 		var index = level.toInt() / 10;
 		if (index < this.threshold) {
@@ -127,6 +142,16 @@ public final class InkwellLogger extends LegacyAbstractLogger {
 		if (throwable == null) {
 			var count = arguments == null ? 0 : arguments.length;
 			this.writer.write(index, this.nameBytes, format, count, null, null, arguments);
+			return;
+		}
+		if (this.writer.json()) {
+			var event = this.writer.event(index, this.nameBytes).setCause(throwable);
+			if (arguments != null) {
+				for (var argument : arguments) {
+					event.addArgument(argument);
+				}
+			}
+			event.log(format);
 			return;
 		}
 		var text = new StringWriter();

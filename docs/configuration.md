@@ -57,6 +57,12 @@ Inkwell.configure(InkwellConfig.builder()
 | `shutdownHook(boolean)` | `false` | Registers a JVM shutdown hook that calls `stop()`. See [Shutdown](#shutdown). |
 | `pattern(String)` | `%d{ISO8601} [%thread] %-5level %logger %X - %msg%n` | The line layout. See [Pattern](#pattern). |
 | `orderingWindowNanos(long)` | `250000` (0.25 ms) | How long the drainer holds a line back so that lines from other threads with an earlier timestamp can be written first. |
+| `format(LineFormat)` | `TEXT` | `JSON` writes one JSON object per line and ignores the pattern. See [JSON lines](#json-lines). |
+| `jsonTime(JsonTime)` | `ISO` | `EPOCH_MILLIS` writes the time as a number of milliseconds. |
+| `jsonLowerCaseLevels(boolean)` | `false` | `true` writes `info` in place of `INFO`. |
+| `jsonOmit(JsonField...)` | none | Leaves built-in fields out of every line. |
+| `jsonName(JsonField, String)` | the field's own name | Renames a built-in field. |
+| `jsonField(String, String)` | none | Adds a field with a fixed value to every line. |
 
 `Level` is `org.slf4j.event.Level`.
 
@@ -89,6 +95,12 @@ Every key of the properties file can also be given as a `-D` flag.
 | `inkwell.level` | `INFO` | `TRACE`, `DEBUG`, `INFO`, `WARN` or `ERROR`. |
 | `inkwell.level.<logger>` | none | A level for one logger and everything below it. |
 | `inkwell.pattern` | see [Pattern](#pattern) | The line layout. |
+| `inkwell.format` | `text` | `text` uses the pattern. `json` writes one JSON object per line and ignores the pattern. See [JSON lines](#json-lines). |
+| `inkwell.json.time` | `iso` | `iso` writes `"2026-12-09T10:15:02.118+02:00"`. `epochMillis` writes a number. |
+| `inkwell.json.level` | `upper` | `lower` writes `info` in place of `INFO`. |
+| `inkwell.json.omit` | none | Built-in fields to leave out, separated by commas: `time`, `level`, `thread`, `logger`, `mdc`. |
+| `inkwell.json.name.<field>` | the field's own name | A new name for `time`, `level`, `thread`, `logger`, `message`, `error` or `stack`. |
+| `inkwell.json.field.<name>` | none | A field with this name and a fixed value on every line. |
 | `inkwell.shutdownHook` | `false` | `true` registers a JVM shutdown hook that calls `stop()`. |
 
 ## Levels
@@ -270,6 +282,135 @@ public interface Sink {
 Any other text is copied as written. Any other `%` word makes Inkwell throw `IllegalArgumentException` at startup with the word and the pattern in the message.
 
 Not supported: other date formats, logger name abbreviation to a length (`%logger{36}`), a single MDC key (`%X{user}`), caller data, colours.
+
+## JSON lines
+
+Set `inkwell.format=json` and every line is one JSON object. The pattern is not used.
+
+```properties
+inkwell.format=json
+```
+
+```java
+logger.info("order {} placed by {}", 42L, "alice");
+```
+
+```
+{"time":"2026-12-09T10:15:02.118+02:00","level":"INFO","thread":"main","logger":"com.example.Orders","message":"order 42 placed by alice"}
+```
+
+### Fields of your own
+
+Three ways to put fields on a line. They can be mixed.
+
+| Way | Example | Allocates per call |
+|---|---|---|
+| Inkwell's typed methods | `Events.info(logger).i64("order", 42).str("user", "alice").log("order placed")` | nothing |
+| SLF4J's fluent API | `logger.atInfo().addKeyValue("order", 42).addKeyValue("user", "alice").log("order placed")` | the boxed number |
+| The MDC | `MDC.put("request", id)` | nothing per line; the MDC is rendered once after each change |
+
+```
+{"time":"2026-12-09T10:15:02.118+02:00","level":"INFO","thread":"main","logger":"com.example.Orders","request":"r-17","order":42,"user":"alice","message":"order placed"}
+```
+
+| Typed method | Writes |
+|---|---|
+| `str(String key, String value)` | a JSON string, or `null` |
+| `i64(String key, long value)` | digits |
+| `f64(String key, double value)` | a number. `NaN` and the infinities are written as strings |
+| `bool(String key, boolean value)` | `true` or `false` |
+| `raw(String key, byte[] json)` | the bytes as given. They are not checked, so they must be valid JSON |
+| `cause(Throwable cause)` | the `error` and `stack` fields |
+
+`Events` has `trace`, `debug`, `info`, `warn`, `error` and `at(logger, level)`. An event ends with one of the `log` methods, which also take a message with `{}` arguments.
+
+- **A level that is off** returns an event whose methods do nothing.
+- **Finish an event on the thread that started it**, and do not keep it after `log`. The object is reused by the next event of that thread.
+- **With `inkwell.format=text`** both ways go through SLF4J's own event builder. It writes the fields as `key=value` in front of the message: `order=42 user=alice order placed`.
+- **With another SLF4J backend** `Events` falls back to that backend's fluent API.
+
+### The order of the fields
+
+| Position | Field | Default name | Rename | Leave out |
+|---|---|---|---|---|
+| 1 | time | `time` | yes | yes |
+| 2 | level | `level` | yes | yes |
+| 3 | thread name | `thread` | yes | yes |
+| 4 | logger name | `logger` | yes | yes |
+| 5 | constant fields | as configured | | |
+| 6 | MDC entries | the MDC keys | no | yes, all of them, as `mdc` |
+| 7 | fields of the call | as given | | |
+| 8 | exception | `error` and `stack` | yes | no. Only written when the call has a cause |
+| 9 | message | `message` | yes | no. Only written when the call has a message |
+
+### Settings
+
+```properties
+inkwell.format=json
+inkwell.json.time=epochMillis
+inkwell.json.level=lower
+inkwell.json.omit=thread,logger
+inkwell.json.name.time=@timestamp
+inkwell.json.name.level=severity
+inkwell.json.name.message=msg
+inkwell.json.field.env=prod
+inkwell.json.field.service=orders
+```
+
+```java
+Inkwell.configure(InkwellConfig.builder()
+        .ring(RingKind.HEAP)
+        .sink(Sinks.stdout())
+        .format(LineFormat.JSON)
+        .jsonTime(JsonTime.EPOCH_MILLIS)
+        .jsonLowerCaseLevels(true)
+        .jsonOmit(JsonField.THREAD, JsonField.LOGGER)
+        .jsonName(JsonField.TIME, "@timestamp")
+        .jsonName(JsonField.LEVEL, "severity")
+        .jsonName(JsonField.MESSAGE, "msg")
+        .jsonField("env", "prod")
+        .jsonField("service", "orders")
+        .build());
+```
+
+```
+{"@timestamp":1796790453992,"severity":"info","env":"prod","service":"orders","order":42,"msg":"order placed"}
+```
+
+| Property | Builder method | Values |
+|---|---|---|
+| `inkwell.format` | `format(LineFormat)` | `text` (default), `json` |
+| `inkwell.json.time` | `jsonTime(JsonTime)` | `iso` (default): `"2026-12-09T10:15:02.118+02:00"`, in the JVM's time zone. `epochMillis`: `1796790453992` |
+| `inkwell.json.level` | `jsonLowerCaseLevels(boolean)` | `upper` (default): `INFO`. `lower`: `info` |
+| `inkwell.json.omit` | `jsonOmit(JsonField...)` | any of `time`, `level`, `thread`, `logger`, `mdc` |
+| `inkwell.json.name.<field>` | `jsonName(JsonField, String)` | `<field>` is one of `time`, `level`, `thread`, `logger`, `message`, `error`, `stack` |
+| `inkwell.json.field.<name>` | `jsonField(String, String)` | any name and value. Written in the order given in code, and in name order from a properties file |
+
+All of these are applied once, at startup. A log call costs the same with any of them: 50.5 ns of the calling thread's CPU per line with the defaults, 50.2 ns with thread and logger left out (**measured**, [results](design/structured-output.md#17-what-was-built-and-measured)).
+
+These are rejected at startup with `IllegalArgumentException` and a message that names the value:
+
+- an unknown format, time, level case or field,
+- leaving out `message`, `error` or `stack`,
+- two fields with the same name, built-in or constant,
+- an empty name,
+- a name for `mdc`, which has no name of its own.
+
+### Values
+
+| Value | Written as |
+|---|---|
+| `long`, `int`, `short`, `byte` | digits |
+| `double` or `float` that is a whole number below 2^53 | `3.0`, with no allocation |
+| any other `double` or `float` | the digits of `Double.toString`, which allocates |
+| `NaN`, `Infinity`, `-Infinity` | the strings `"NaN"`, `"Infinity"`, `"-Infinity"` |
+| `Boolean` | `true` or `false` |
+| `null` | `null` |
+| any other object, through `addKeyValue` | its `toString()`, as a string |
+
+- **Strings** are escaped as JSON requires. Characters above 127 are written as UTF-8. A lone surrogate in a typed value is written as `\uXXXX`. In a message argument it becomes `?`, as in text lines.
+- **A line larger than half a stripe** is replaced by one that keeps the built-in fields and says `"truncated":true` with the size in bytes.
+- **Markers** are ignored.
 
 ## Sizing the ring
 

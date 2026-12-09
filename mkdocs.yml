@@ -80,3 +80,4 @@ nav:
       - File rotation and retention: design/file-rotation.md
       - Overload policy: design/overload-policy.md
       - Levels at runtime: design/runtime-levels.md
+      - Structured output, JSON and typed fields: design/structured-output.md
