@@ -55,12 +55,12 @@ Requires Java 25. Inkwell must be the only SLF4J backend on the classpath.
 <dependency>
     <groupId>io.github.omarmahamid</groupId>
     <artifactId>inkwell</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("io.github.omarmahamid:inkwell:0.1.0")
+implementation("io.github.omarmahamid:inkwell:0.2.0")
 ```
 
 **2. Configure it** in `src/main/resources/inkwell.properties`
@@ -299,14 +299,12 @@ The full list is in [Limits and open work](docs/limits.md).
 
 ## In progress
 
-Version 0.2.0 is being built on `main`.
+Version 0.2.0 added [rolling files](docs/configuration.md#rolling-files) and [JSON lines with typed fields](docs/configuration.md#json-lines). Next on `main`:
 
 | Feature | State |
 |---|---|
-| File rotation and retention | Built: name patterns, size, period and cron rolls, compression, retention and shared files. See [Rolling files](docs/configuration.md#rolling-files) |
 | Overload policy: drop or bounded wait when the ring is full | [Designed](docs/design/overload-policy.md), not built |
 | Level changes at runtime | [Designed](docs/design/runtime-levels.md), not built |
-| JSON output and typed fields | Built: `inkwell.format=json` and typed fields without allocation. See the [design and its results](docs/design/structured-output.md#17-what-was-built-and-measured) |
 | Spring Boot `logging.*` support | Planned, no design yet |
 
 ## Documentation

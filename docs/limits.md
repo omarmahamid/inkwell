@@ -24,14 +24,14 @@ None known. Two hangs listed here earlier are fixed and covered by tests:
 
 | Feature | Notes |
 |---|---|
-| A second write attempt after a full disk | A full disk still stops the output, as in 0.1.0. [Designed for 0.2.0](design/file-rotation.md) |
+| A second write attempt after a full disk | A full disk stops the output. [Designed](design/file-rotation.md), not built |
 | Finished log files on another volume | A roll renames the file, and there is no copy fallback. See [Rolling files](configuration.md#rolling-files) |
-| Reconfiguration at runtime | Configuration and levels are read once, at first use. [Level changes are designed for 0.2.0](design/runtime-levels.md) |
+| Reconfiguration at runtime | Configuration and levels are read once, at first use. [Level changes are designed](design/runtime-levels.md), not built |
 | A Spring Boot `LoggingSystem` | `logging.level.*` and the other `logging.*` properties do not reach Inkwell |
 | Fields in text lines | In text lines, fields go through SLF4J's own event builder, which writes `key=value` in front of the message and boxes numbers. No pattern word places them. See [what is left](design/structured-output.md#what-is-left) |
 | More pattern words | See the [supported list](configuration.md#pattern) |
 | Markers | Accepted and ignored |
-| A drop policy | Inkwell always blocks when full. [Designed for 0.2.0](design/overload-policy.md) |
+| A drop policy | Inkwell always blocks when full. [Designed](design/overload-policy.md), not built |
 | Checksums on records | A corrupted ring file is not detected |
 | Counters | No metrics on backlog, waits or recovered lines beyond `recoveredRecords()` |
 
@@ -49,16 +49,16 @@ None known. Two hangs listed here earlier are fixed and covered by tests:
 
 ## Planned next
 
-In progress for 0.2.0, each with a [design](design/index.md):
+Built in 0.2.0: [rolling files](configuration.md#rolling-files) and [JSON lines](configuration.md#json-lines).
 
-1. File rotation and retention: built, see [Rolling files](configuration.md#rolling-files).
-2. An overload policy: drop or bounded wait when the ring is full.
-3. Level changes at runtime.
+Designed, not built, each with a [design](design/index.md):
 
-Planned after that, with no design yet:
+1. An overload policy: drop or bounded wait when the ring is full.
+2. Level changes at runtime.
 
-1. JSON output.
-2. A Spring Boot `LoggingSystem`, so that `logging.level.*` and the other `logging.*` properties work.
+Planned, with no design yet:
+
+1. A Spring Boot `LoggingSystem`, so that `logging.level.*` and the other `logging.*` properties work.
 
 Measurement work:
 
