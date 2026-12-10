@@ -4,8 +4,6 @@ import inkwell.internal.sink.DiscardSink;
 import inkwell.internal.sink.FanOutSink;
 import inkwell.internal.sink.FileSink;
 import inkwell.internal.sink.StreamSink;
-import java.io.FileDescriptor;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -37,7 +35,7 @@ public final class Sinks {
 	}
 
 	public static Sink stdout() {
-		return new StreamSink(new FileOutputStream(FileDescriptor.out));
+		return StreamSink.standardOutput();
 	}
 
 	public static Sink all(Sink... sinks) {

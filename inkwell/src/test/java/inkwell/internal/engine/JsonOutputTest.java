@@ -319,7 +319,7 @@ class JsonOutputTest {
 	}
 
 	private InkwellLogger logger(String name, JsonSettings settings) {
-		this.engine = new Engine(new EngineSettings(RingKind.HEAP, null, 4, STRIPE_BYTES, this.sink, "%msg%n", WINDOW_NANOS, settings), this.mdc);
+		this.engine = new Engine(new EngineSettings(RingKind.HEAP, null, 4, STRIPE_BYTES, this.sink, "%msg%n", WINDOW_NANOS, settings, false), this.mdc);
 		this.engine.start();
 		return new InkwellLogger(name, this.engine.writer(), Level.INFO);
 	}

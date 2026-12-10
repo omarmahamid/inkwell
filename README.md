@@ -127,6 +127,7 @@ Every key works in `inkwell.properties` and as a `-D` flag.
 | `inkwell.level` | `INFO` | Root level |
 | `inkwell.level.<logger>` | none | Level for one logger and everything below it |
 | `inkwell.pattern` | `%d{ISO8601} [%thread] %-5level %logger %X - %msg%n` | Line layout |
+| `inkwell.color` | `auto` | Color words in the pattern: `auto` colors stdout on a terminal, `always`, `never` |
 | `inkwell.shutdownHook` | `false` | `true` stops Inkwell when the JVM shuts down |
 | `inkwell.stripes` | smallest power of two at or above 2 x cores | Number of stripes |
 | `inkwell.stripeBytes` | `1048576` | Bytes per stripe |

@@ -45,7 +45,7 @@ class PatternWordsTest {
 
 	@Test
 	void anyOtherLoggerNameLengthIsRejected() {
-		assertThatThrownBy(() -> PatternLayout.compile("%logger{36} %msg%n"))
+		assertThatThrownBy(() -> PatternLayout.compile("%logger{36} %msg%n", false))
 				.isInstanceOf(IllegalArgumentException.class)
 				.hasMessage("Unsupported logger name length 36 in pattern %logger{36} %msg%n");
 	}

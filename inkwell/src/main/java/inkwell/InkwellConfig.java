@@ -43,6 +43,8 @@ public final class InkwellConfig {
 
 	private final boolean shutdownHook;
 
+	private final ColorMode color;
+
 	private InkwellConfig(Builder builder) {
 		if (Integer.bitCount(builder.stripes) != 1) {
 			throw new IllegalArgumentException("The stripe count must be a power of two, got " + builder.stripes);
@@ -70,6 +72,7 @@ public final class InkwellConfig {
 		this.orderingWindowNanos = builder.orderingWindowNanos;
 		this.loggerLevels = Collections.unmodifiableMap(new HashMap<>(builder.loggerLevels));
 		this.shutdownHook = builder.shutdownHook;
+		this.color = builder.color;
 	}
 
 	public static Builder builder() {
@@ -133,6 +136,10 @@ public final class InkwellConfig {
 			if (name.startsWith(LOGGER_LEVEL_PREFIX)) {
 				builder.loggerLevels.put(name.substring(LOGGER_LEVEL_PREFIX.length()), levelOf(properties.getProperty(name)));
 			}
+		}
+		var color = properties.getProperty("inkwell.color");
+		if (color != null) {
+			builder.color(colorModeOf(color));
 		}
 		builder.shutdownHook(Boolean.parseBoolean(properties.getProperty("inkwell.shutdownHook", "false").trim()));
 		builder.sink(sinkOf(properties.getProperty("inkwell.sink", "stdout").trim(), properties));
@@ -230,6 +237,15 @@ public final class InkwellConfig {
 		};
 	}
 
+	private static ColorMode colorModeOf(String text) {
+		return switch (text.trim().toLowerCase(Locale.ROOT)) {
+			case "auto" -> ColorMode.AUTO;
+			case "always" -> ColorMode.ALWAYS;
+			case "never" -> ColorMode.NEVER;
+			default -> throw new IllegalArgumentException("The color mode must be auto, always or never, got " + text);
+		};
+	}
+
 	private static LineFormat formatOf(String text) {
 		return switch (text.trim().toLowerCase(Locale.ROOT)) {
 			case "text" -> LineFormat.TEXT;
@@ -247,7 +263,8 @@ public final class InkwellConfig {
 	}
 
 	EngineSettings engineSettings() {
-		return new EngineSettings(this.ring, this.ringFile, this.stripes, this.stripeBytes, this.sink, this.pattern, this.orderingWindowNanos, this.json);
+		return new EngineSettings(this.ring, this.ringFile, this.stripes, this.stripeBytes, this.sink, this.pattern, this.orderingWindowNanos, this.json,
+				this.color.colorsFor(this.sink));
 	}
 
 	public static final class Builder {
@@ -283,6 +300,8 @@ public final class InkwellConfig {
 		private final Map<String, Level> loggerLevels = new HashMap<>();
 
 		private boolean shutdownHook;
+
+		private ColorMode color = ColorMode.AUTO;
 
 		private Builder() {
 		}
@@ -346,6 +365,14 @@ public final class InkwellConfig {
 
 		public Builder shutdownHook(boolean shutdownHook) {
 			this.shutdownHook = shutdownHook;
+			return this;
+		}
+
+		public Builder color(ColorMode color) {
+			if (color == null) {
+				throw new IllegalArgumentException("The color mode can not be null");
+			}
+			this.color = color;
 			return this;
 		}
 

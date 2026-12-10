@@ -1,6 +1,7 @@
 package inkwell.internal.format;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,6 +27,8 @@ public final class PatternLayout {
 	private static final int NEWLINE = 8;
 
 	private static final int CLEAN_MESSAGE = 9;
+
+	private static final int LEVEL_COLOR = 10;
 
 	private static final int SIMPLE_NAME = -1;
 
@@ -99,53 +102,25 @@ public final class PatternLayout {
 		this.datesWidth = datesWidth;
 	}
 
-	public static PatternLayout compile(String pattern) {
-		var ops = new ArrayList<Integer>();
-		var literals = new ArrayList<byte[]>();
-		var targets = new ArrayList<Integer>();
-		var literal = new StringBuilder();
-		var i = 0;
-		while (i < pattern.length()) {
-			var c = pattern.charAt(i);
-			if (c != '%') {
-				literal.append(c);
-				i++;
-				continue;
-			}
-			if (!literal.isEmpty()) {
-				ops.add(LITERAL);
-				literals.add(literal.toString().getBytes(StandardCharsets.UTF_8));
-				targets.add(0);
-				literal.setLength(0);
-			}
-			var word = conversionWord(pattern.substring(i + 1));
-			i += 1 + word.length();
-			var brace = word.indexOf('{');
-			var name = brace < 0 ? word : word.substring(0, brace);
-			var option = brace < 0 ? null : word.substring(brace + 1, word.length() - 1);
-			var op = switch (name) {
-				case "d" -> DATE;
-				case "thread", "t" -> THREAD;
-				case "-5level", "-5p" -> LEVEL_PADDED;
-				case "level", "p" -> LEVEL;
-				case "logger", "c" -> LOGGER;
-				case "X" -> MDC;
-				case "msg", "m", "message" -> MESSAGE;
-				case "msgc" -> CLEAN_MESSAGE;
-				case "n" -> NEWLINE;
-				default -> throw new IllegalArgumentException("Unsupported conversion word %" + word + " in pattern " + pattern);
-			};
-			ops.add(op);
-			literals.add(op == DATE ? dateStyle(option, pattern) : null);
-			targets.add(op == LOGGER && option != null ? target(option, pattern) : 0);
-		}
-		if (!literal.isEmpty()) {
-			ops.add(LITERAL);
-			literals.add(literal.toString().getBytes(StandardCharsets.UTF_8));
-			targets.add(0);
-		}
-		return new PatternLayout(ops.stream().mapToInt(Integer::intValue).toArray(), literals.toArray(new byte[0][]),
-				targets.stream().mapToInt(Integer::intValue).toArray());
+	public static PatternLayout compile(String pattern, boolean colors) {
+		var compilation = new Compilation(pattern, colors);
+		compilation.add(0, pattern.length());
+		return compilation.layout();
+	}
+
+	private static int opOf(String name, String word, String pattern) {
+		return switch (name) {
+			case "d" -> DATE;
+			case "thread", "t" -> THREAD;
+			case "-5level", "-5p" -> LEVEL_PADDED;
+			case "level", "p" -> LEVEL;
+			case "logger", "c" -> LOGGER;
+			case "X" -> MDC;
+			case "msg", "m", "message" -> MESSAGE;
+			case "msgc" -> CLEAN_MESSAGE;
+			case "n" -> NEWLINE;
+			default -> throw new IllegalArgumentException("Unsupported conversion word %" + word + " in pattern " + pattern);
+		};
 	}
 
 	private static int target(String option, String pattern) {
@@ -233,6 +208,7 @@ public final class PatternLayout {
 				case LOGGER -> logger.length;
 				case MDC -> mdc.length;
 				case NEWLINE -> 1;
+				case LEVEL_COLOR -> ColorWords.levelStart(this.targets[i], level).length;
 				default -> 0;
 			};
 		}
@@ -254,6 +230,10 @@ public final class PatternLayout {
 				}
 				case MDC -> at = copy(mdc, bytes, at, mdc.length);
 				case NEWLINE -> bytes[at++] = '\n';
+				case LEVEL_COLOR -> {
+					var start = ColorWords.levelStart(this.targets[i], level);
+					at = copy(start, bytes, at, start.length);
+				}
 				default -> throw new IllegalStateException("Unknown layout op " + this.ops[i]);
 			}
 		}
@@ -323,6 +303,124 @@ public final class PatternLayout {
 				yield start + bytes.length;
 			}
 		};
+	}
+
+	private static final class Compilation {
+
+		private final String pattern;
+
+		private final boolean colors;
+
+		private final ArrayList<Integer> ops = new ArrayList<>();
+
+		private final ArrayList<byte[]> literals = new ArrayList<>();
+
+		private final ArrayList<Integer> targets = new ArrayList<>();
+
+		private final StringBuilder literal = new StringBuilder();
+
+		private final ArrayDeque<ColorWords.Color> open = new ArrayDeque<>();
+
+		private Compilation(String pattern, boolean colors) {
+			this.pattern = pattern;
+			this.colors = colors;
+		}
+
+		private void add(int from, int to) {
+			var i = from;
+			while (i < to) {
+				var c = this.pattern.charAt(i);
+				if (c != '%') {
+					this.literal.append(c);
+					i++;
+					continue;
+				}
+				var word = conversionWord(this.pattern.substring(i + 1, to));
+				var afterWord = i + 1 + word.length();
+				i = ColorWords.isColorWord(word) && afterWord < to && this.pattern.charAt(afterWord) == '('
+						? addColor(word, afterWord, to)
+						: addWord(word, afterWord);
+			}
+		}
+
+		private int addWord(String word, int afterWord) {
+			var brace = word.indexOf('{');
+			var name = brace < 0 ? word : word.substring(0, brace);
+			var option = brace < 0 ? null : word.substring(brace + 1, word.length() - 1);
+			var op = opOf(name, word, this.pattern);
+			addOp(op, op == DATE ? dateStyle(option, this.pattern) : null, op == LOGGER && option != null ? target(option, this.pattern) : 0);
+			return afterWord;
+		}
+
+		private int addColor(String word, int openingParenthesis, int to) {
+			var closingParenthesis = closingParenthesis(word, openingParenthesis, to);
+			var afterColor = closingParenthesis + 1;
+			String option = null;
+			if (afterColor < to && this.pattern.charAt(afterColor) == '{') {
+				var closingBrace = this.pattern.indexOf('}', afterColor);
+				if (closingBrace < 0 || closingBrace >= to) {
+					throw new IllegalArgumentException("The option of %" + word + " has no closing } in pattern " + this.pattern);
+				}
+				option = this.pattern.substring(afterColor + 1, closingBrace);
+				afterColor = closingBrace + 1;
+			}
+			var color = ColorWords.colorOf(word, option, this.pattern);
+			if (!this.colors) {
+				add(openingParenthesis + 1, closingParenthesis);
+				return afterColor;
+			}
+			start(color);
+			this.open.addLast(color);
+			add(openingParenthesis + 1, closingParenthesis);
+			this.open.removeLast();
+			this.literal.append(ColorWords.RESET);
+			this.open.forEach(this::start);
+			return afterColor;
+		}
+
+		private int closingParenthesis(String word, int openingParenthesis, int to) {
+			var depth = 0;
+			for (var i = openingParenthesis; i < to; i++) {
+				var c = this.pattern.charAt(i);
+				if (c == '(') {
+					depth++;
+				} else if (c == ')' && --depth == 0) {
+					return i;
+				}
+			}
+			throw new IllegalArgumentException("The color word %" + word + "( has no closing ) in pattern " + this.pattern);
+		}
+
+		private void start(ColorWords.Color color) {
+			switch (color) {
+				case ColorWords.Fixed fixed -> this.literal.append(fixed.start());
+				case ColorWords.ByLevel byLevel -> addOp(LEVEL_COLOR, null, byLevel.palette());
+			}
+		}
+
+		private void addOp(int op, byte[] text, int target) {
+			addPendingLiteral();
+			this.ops.add(op);
+			this.literals.add(text);
+			this.targets.add(target);
+		}
+
+		private void addPendingLiteral() {
+			if (this.literal.isEmpty()) {
+				return;
+			}
+			this.ops.add(LITERAL);
+			this.literals.add(this.literal.toString().getBytes(StandardCharsets.UTF_8));
+			this.targets.add(0);
+			this.literal.setLength(0);
+		}
+
+		private PatternLayout layout() {
+			addPendingLiteral();
+			return new PatternLayout(this.ops.stream().mapToInt(Integer::intValue).toArray(), this.literals.toArray(new byte[0][]),
+					this.targets.stream().mapToInt(Integer::intValue).toArray());
+		}
+
 	}
 
 }

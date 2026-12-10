@@ -95,6 +95,7 @@ Every key of the properties file can also be given as a `-D` flag.
 | `inkwell.level` | `INFO` | `TRACE`, `DEBUG`, `INFO`, `WARN` or `ERROR`. |
 | `inkwell.level.<logger>` | none | A level for one logger and everything below it. |
 | `inkwell.pattern` | see [Pattern](#pattern) | The line layout. |
+| `inkwell.color` | `auto` | `auto`, `always` or `never`. When the color words of the pattern write colors. See [Colors](#colors). |
 | `inkwell.format` | `text` | `text` uses the pattern. `json` writes one JSON object per line and ignores the pattern. See [JSON lines](#json-lines). |
 | `inkwell.json.time` | `iso` | `iso` writes `"2026-12-09T10:15:02.118+02:00"`. `epochMillis` writes a number. |
 | `inkwell.json.level` | `upper` | `lower` writes `info` in place of `INFO`. |
@@ -310,7 +311,44 @@ public interface Sink {
 
 Any other text is copied as written. Any other `%` word makes Inkwell throw `IllegalArgumentException` at startup with the word and the pattern in the message.
 
-Not supported: other date formats, logger name abbreviation to a length (`%logger{36}`), a single MDC key (`%X{user}`), caller data, colours.
+Not supported: other date formats, logger name abbreviation to a length (`%logger{36}`), a single MDC key (`%X{user}`), caller data.
+
+### Colors
+
+A color word wraps part of the pattern, the way it does in logback:
+
+```properties
+inkwell.pattern=%d %highlight(%-5level) [%thread] %cyan(%logger) - %msg%n
+```
+
+| Word | Color |
+|---|---|
+| `%black()`, `%red()`, `%green()`, `%yellow()`, `%blue()`, `%magenta()`, `%cyan()`, `%white()` | That color |
+| `%gray()`, `%boldRed()`, `%boldGreen()`, `%boldYellow()`, `%boldBlue()`, `%boldMagenta()`, `%boldCyan()`, `%boldWhite()` | Bold, as in logback |
+| `%faint()` | Faint. Not in logback |
+| `%highlight()` | By level, as in logback: `ERROR` bold red, `WARN` red, `INFO` blue, `DEBUG` and `TRACE` the terminal's default |
+| `%clr()` | By level, as in Spring Boot: `ERROR` red, `WARN` yellow, every other level green |
+| `%clr(){name}` | A color by Spring Boot's name: `red`, `bright_red`, `faint`, `bold` and the others of Spring Boot's list |
+
+The Spring Boot look:
+
+```properties
+inkwell.pattern=%faint(%d{yyyy-MM-dd HH:mm:ss.SSSXXX}) %clr(%-5level) %faint(--- [%thread]) %cyan(%logger) %faint(:) %msg%n
+```
+
+When the colors are written:
+
+| `inkwell.color` | Colors |
+|---|---|
+| `auto` (the default) | Only when the sink is stdout, Java sees a terminal on stdin and stdout, and the `NO_COLOR` environment variable is not set to a non-empty value |
+| `always` | Always, also into files and pipes |
+| `never` | Never |
+
+So with `auto` a pod, a file, a pipe and a CI log get plain lines. An IDE's run window is usually not a terminal: set `-Dinkwell.color=always` in the run configuration. In code: `InkwellConfig.builder().color(ColorMode.ALWAYS)`.
+
+The colors cost nothing per call: they are written into the parts of the line Inkwell renders once per thread, logger and level. With colors off, the color words are dropped when the pattern compiles, and the lines are the same bytes as the pattern without them.
+
+A color word inside another one returns to the outer color when it ends. Parentheses inside a color word must be balanced. With `inkwell.format=json` the pattern, and so the colors, are not used.
 
 ## JSON lines
 

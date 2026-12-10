@@ -26,7 +26,7 @@ public final class Engine {
 
 	public Engine(EngineSettings settings, InkwellMdcAdapter mdc) {
 		var clock = new Clock();
-		var layout = PatternLayout.compile(settings.pattern());
+		var layout = PatternLayout.compile(settings.pattern(), settings.colors());
 		this.ring = settings.ring() == RingKind.MAPPED
 				? Ring.mapped(settings.ringFile(), settings.stripes(), settings.stripeBytes())
 				: Ring.heap(settings.stripes(), settings.stripeBytes());

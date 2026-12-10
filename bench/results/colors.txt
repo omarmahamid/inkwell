@@ -1,0 +1,30 @@
+Colors: old core (no color words) against new core (color words compiled into the cached fixed parts)
+JMH LoggingBenchmark, backend INKWELL, default pattern, 1 thread, 3 forks x 5 x 2 s after 3 x 2 s warm-up, -Xms2g -Xmx2g
+JDK 25.0.4, macOS laptop (10 cores) with other applications running, 1-minute load 7.5 to 12.3
+Old and new alternate inside each round. Score: calls per second; ns per call = 1e9 / score
+
+old-1  load { 12.33 10.44 7.60 }
+old-1      infoWithNoArguments         12.5 M/s +-   2.7    79.70 ns
+old-1      infoWithTwoArguments        11.9 M/s +-   1.4    84.35 ns
+new-1  load { 11.58 10.65 7.98 }
+new-1      infoWithNoArguments         15.3 M/s +-   1.1    65.46 ns
+new-1      infoWithTwoArguments        12.8 M/s +-   1.0    78.13 ns
+old-2  load { 8.93 9.80 7.93 }
+old-2      infoWithNoArguments         16.4 M/s +-   0.8    60.87 ns
+old-2      infoWithTwoArguments        12.2 M/s +-   0.9    82.21 ns
+new-2  load { 7.61 9.03 7.82 }
+new-2      infoWithNoArguments         16.5 M/s +-   1.0    60.69 ns
+new-2      infoWithTwoArguments        12.6 M/s +-   0.6    79.55 ns
+old-3  load { 8.08 8.77 7.85 }
+old-3      infoWithNoArguments         17.3 M/s +-   1.6    57.84 ns
+old-3      infoWithTwoArguments        13.4 M/s +-   1.1    74.59 ns
+new-3  load { 7.84 8.55 7.87 }
+new-3      infoWithNoArguments         15.8 M/s +-   0.8    63.44 ns
+new-3      infoWithTwoArguments        13.0 M/s +-   0.7    77.08 ns
+
+Colors on against off: ColorBenchmark, the Spring Boot look, same settings, one run
+PLAIN:   %d{yyyy-MM-dd HH:mm:ss.SSSXXX} %-5level --- [%thread] %logger : %msg%n, inkwell.color=never
+COLORED: %faint(%d{yyyy-MM-dd HH:mm:ss.SSSXXX}) %clr(%-5level) %faint(--- [%thread]) %cyan(%logger) %faint(:) %msg%n, inkwell.color=always
+colors  load { 7.49 8.18 7.78 }
+colors     infoWithTwoArguments/PLAIN          11.9 M/s +-   0.8    83.71 ns
+colors     infoWithTwoArguments/COLORED        12.5 M/s +-   0.6    80.27 ns

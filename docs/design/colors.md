@@ -1,6 +1,6 @@
 # Colors
 
-Status: designed, not built. Planned for 0.4.0.
+Status: built on main after 0.3.0, not released yet. The measurement is in section 10. How to use it: [Colors](../configuration.md#colors).
 
 ## 1. The problem
 
@@ -149,7 +149,35 @@ Tests:
 - The `auto` decision for each row of the table in section 6, with the terminal and `NO_COLOR` given to the decision as inputs.
 - A run under a real pseudo-terminal: colors with `auto`, none when stdout is piped.
 
-Benchmark: `infoWithNoArguments` and `infoWithTwoArguments`, with the default pattern, the build before this change against the build after it, alternating in one session. Acceptance: no difference outside the error bars. A second run prices colors that are on: a pattern with four color words against the same pattern without them.
+Benchmark: `infoWithNoArguments` and `infoWithTwoArguments`, with the default pattern, the build before this change against the build after it, alternating in one session. Acceptance: no difference outside the error bars. A second run prices colors that are on: a pattern with five color words against the same pattern without them.
+
+### Result on the finished build
+
+**Measured**, JMH, 1 thread, 3 forks per run, the build before this change (`old`) and after it (`new`) alternating, one macOS laptop with a 1-minute load of 7.5 to 12.3. Raw numbers: [`bench/results/colors.txt`](https://github.com/omarmahamid/inkwell/blob/main/bench/results/colors.txt).
+
+| Default pattern | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|
+| `info`, no arguments, old against new | 79.7 against 65.5 ns | 60.9 against 60.7 ns | 57.8 against 63.4 ns |
+| `info`, two arguments, old against new | 84.4 against 78.1 ns | 82.2 against 79.6 ns | 74.6 against 77.1 ns |
+
+- **The default pattern passes:** the error bars of every pair overlap. The new build is faster in 3 pairs, slower in 2, and equal in 1, so there is no direction.
+- **Why no cost was expected:** `format` and `lineBound` are not changed by this work (**checked**: the diff touches only `compile`, the fixed-part renderer and the imports). With no color words the compiled ops are the same as before. The spread between rounds is the laptop's load, which fell from 12.3 to 7.8 during the run.
+
+| Colors on against off, `info` with two arguments | ns per call |
+|---|---|
+| The Spring Boot look, `inkwell.color=never` | 83.7 ± 5.6 |
+| The same with `%faint`, `%clr` and `%cyan`, `inkwell.color=always` | 80.3 ± 4.0 |
+
+- **Colors that are on cost nothing measurable:** the colored line carries 57 more bytes (**calculated**: five starts and five resets), all inside the cached segments, and the difference is inside the error bars.
+
+**Measured** on a real pseudo-terminal, Java 25.0.4, pattern `%highlight(%-5level) %cyan(%logger) %msg%n`:
+
+| Run | Output |
+|---|---|
+| stdin and stdout a terminal, `auto` | `ESC[31mWARN ESC[0;39m ESC[36mshop.OrdersESC[0;39m warned` |
+| stdout piped, `auto` | `WARN  shop.Orders warned` |
+| a terminal with `NO_COLOR=1`, `auto` | `WARN  shop.Orders warned` |
+| stdout piped, `inkwell.color=always` | `ESC[31mWARN ESC[0;39m ESC[36mshop.OrdersESC[0;39m warned` |
 
 ## 11. Alternatives considered
 
