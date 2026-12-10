@@ -22,7 +22,7 @@ Spring Boot brings logback in through `spring-boot-starter-logging`. Exclude it 
 <dependency>
     <groupId>io.github.omarmahamid</groupId>
     <artifactId>inkwell-spring-boot</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
 </dependency>
 ```
 

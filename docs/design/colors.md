@@ -1,6 +1,6 @@
 # Colors
 
-Status: built on main after 0.3.0, not released yet. The measurement is in section 10. How to use it: [Colors](../configuration.md#colors).
+Status: built in 0.4.0. The measurement is in section 10. How to use it: [Colors](../configuration.md#colors).
 
 ## 1. The problem
 

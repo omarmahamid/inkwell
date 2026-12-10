@@ -2,11 +2,33 @@
 
 Every release has a section here. The release workflow publishes nothing for a version without one, and the GitHub release shows that section as its notes.
 
-## Unreleased
+## 0.4.0 - 2026-12-10
+
+Colors in the pattern, on a terminal only, at no cost per call.
 
 ### Added
 
 - **Colors in the pattern.** logback's color words (`%highlight()`, `%red()` to `%boldWhite()`, `%gray()`), `%faint()`, and Spring Boot's `%clr()` and `%clr(){name}`, with the same escape bytes logback and Spring Boot write. `inkwell.color=auto` (the default) colors only stdout on a terminal without `NO_COLOR`; `always` and `never` override it. The default pattern does not change. See [Colors](https://omarmahamid.github.io/inkwell/configuration/#colors).
+    - `InkwellConfig.builder().color(ColorMode.ALWAYS)` in code, `inkwell.color` in `inkwell.properties` or as `-D`.
+    - A color nested in another returns to the outer color when it ends.
+    - Measured on one laptop against 0.3.0: no difference outside the error bars on the default pattern, and none with colors on. Numbers: [`bench/results/colors.txt`](https://github.com/omarmahamid/inkwell/blob/main/bench/results/colors.txt).
+- **Comparison benchmarks** in `bench/versus`: zerolog (Go), tracing (Rust) and Chronicle Logger.
+
+### Changed
+
+- **The GitHub release notes come from this file.** The release workflow stops before publishing when the version has no section here.
+
+### Upgrading from 0.3.0
+
+- Change the version. Nothing else. A pattern that worked on 0.3.0 writes the same bytes.
+
+### Known gaps
+
+- A line is formatted once for every sink. With `Sinks.all(Sinks.stdout(), file)` and `inkwell.color=always`, the file gets the escape codes too; `auto` keeps both plain.
+- `spring.output.ansi.enabled` is not read. Use `inkwell.color`.
+- Tomcat's own shutdown lines are not written, and there is no overload policy yet, as in 0.3.0.
+
+**Full changelog**: https://github.com/omarmahamid/inkwell/compare/v0.3.0...v0.4.0
 
 ## 0.3.0 - 2026-12-10
 

@@ -54,12 +54,12 @@ Requires Java 25. Inkwell must be the only SLF4J backend on the classpath.
 <dependency>
     <groupId>io.github.omarmahamid</groupId>
     <artifactId>inkwell</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("io.github.omarmahamid:inkwell:0.3.0")
+implementation("io.github.omarmahamid:inkwell:0.4.0")
 ```
 
 **2. Configure it** in `src/main/resources/inkwell.properties`
@@ -183,7 +183,7 @@ Exclude `spring-boot-starter-logging` and add `inkwell-spring-boot`. There is no
 <dependency>
     <groupId>io.github.omarmahamid</groupId>
     <artifactId>inkwell-spring-boot</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
 </dependency>
 ```
 
@@ -369,7 +369,7 @@ All tables, the method and every change that was tried: [benchmark docs](docs/be
 
 ## In progress
 
-Version 0.3.0 added [level changes at runtime](docs/configuration.md#changing-levels-while-the-process-runs) and [`inkwell-spring-boot`](docs/spring-boot.md): Spring Boot with no code, `logging.level.*`, the actuator's `loggers` endpoint, Tomcat's lines and the shutdown order. Version 0.2.0 added [rolling files](docs/configuration.md#rolling-files) and [JSON lines with typed fields](docs/configuration.md#json-lines). Next on `main`:
+Version 0.4.0 added [colors in the pattern](docs/configuration.md#colors): logback's color words and Spring Boot's `%clr`, on a terminal only, at no cost per call. Version 0.3.0 added [level changes at runtime](docs/configuration.md#changing-levels-while-the-process-runs) and [`inkwell-spring-boot`](docs/spring-boot.md): Spring Boot with no code, `logging.level.*`, the actuator's `loggers` endpoint, Tomcat's lines and the shutdown order. Version 0.2.0 added [rolling files](docs/configuration.md#rolling-files) and [JSON lines with typed fields](docs/configuration.md#json-lines). Next on `main`:
 
 | Feature | State |
 |---|---|
