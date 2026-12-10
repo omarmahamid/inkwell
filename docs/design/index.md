@@ -1,12 +1,13 @@
-# Designs for 0.2.0
+# Designs
 
-Four gaps of 0.1.0, one design each. File rotation is built, structured output is built in its first six steps, and the other two are not.
+One design per gap. The status line at the top of each design says what is built.
 
 | Design | The gap it closes |
 |---|---|
 | [File rotation and retention](file-rotation.md) | `Sinks.file` appends to one file forever |
 | [Overload policy](overload-policy.md) | A full ring always blocks the caller |
 | [Levels at runtime](runtime-levels.md) | A level change needs a restart |
+| [Colors](colors.md) | No color words in the pattern, every line in one color on a terminal |
 | [Structured output](structured-output.md) | Text lines only, no typed fields, and a boxed number costs 24 bytes per call |
 
 Each claim in these documents carries one of three labels:
