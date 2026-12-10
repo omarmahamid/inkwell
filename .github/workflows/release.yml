@@ -24,7 +24,7 @@ jobs:
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: GPG_PASSPHRASE
       - name: Check that the tag matches the version
-        run: test "v$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version)" = "$GITHUB_REF_NAME"
+        run: test "v$(mvn -q -N -DforceStdout help:evaluate -Dexpression=project.version)" = "$GITHUB_REF_NAME"
       - name: Build, sign and publish to Maven Central
         run: mvn -B -Prelease deploy
         env:
@@ -32,6 +32,6 @@ jobs:
           CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
       - name: Create the GitHub release
-        run: gh release create "$GITHUB_REF_NAME" --title "Inkwell ${GITHUB_REF_NAME#v}" --generate-notes target/inkwell-*.jar
+        run: gh release create "$GITHUB_REF_NAME" --title "Inkwell ${GITHUB_REF_NAME#v}" --generate-notes inkwell/target/inkwell-*.jar
         env:
           GH_TOKEN: ${{ github.token }}

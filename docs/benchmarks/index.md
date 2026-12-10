@@ -86,7 +86,7 @@ Lines of one thread were in order in every passing run, for every backend. An em
 
 ## JMH
 
-The same comparison as a JMH benchmark: one class, `src/test/java/inkwell/LoggingBenchmark.java`, with the backend as a parameter. JMH starts a fresh JVM for each backend, and the setup fails the run if SLF4J bound to anything else. All three write the same pattern through a file appender to `/dev/null`.
+The same comparison as a JMH benchmark: one class, `inkwell/src/test/java/inkwell/LoggingBenchmark.java`, with the backend as a parameter. JMH starts a fresh JVM for each backend, and the setup fails the run if SLF4J bound to anything else. All three write the same pattern through a file appender to `/dev/null`.
 
 Calls per second, 2 forks x 5 iterations of 2 seconds, with JMH's 99.9% error:
 

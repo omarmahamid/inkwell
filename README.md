@@ -351,7 +351,7 @@ python3 bench/summarize.py bench/results/my-run.txt
 
 The Spring Boot load test is in [`bench/service`](bench/service).
 
-There is also a JMH benchmark of the three backends, one class in the test folder: [`LoggingBenchmark`](src/test/java/inkwell/LoggingBenchmark.java).
+There is also a JMH benchmark of the three backends, one class in the test folder: [`LoggingBenchmark`](inkwell/src/test/java/inkwell/LoggingBenchmark.java).
 
 ```
 bench/jmh.sh -t 1 -prof gc
