@@ -2,7 +2,7 @@
 
 # Inkwell
 
-### Ultra-fast logging for Java
+### Extreme ultra-fast logging for Java
 
 **Up to 3.4x the throughput of Log4j2 async. Up to 4.3x Logback async. 84 nanoseconds per call. No allocation of its own on the fast path.**
 
