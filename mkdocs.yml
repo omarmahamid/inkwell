@@ -74,7 +74,6 @@ nav:
       - Results: benchmarks/index.md
       - Method: benchmarks/method.md
       - Lab notebook: benchmarks/lab-notebook.md
-  - Limits and open work: limits.md
   - Designs:
       - Overview: design/index.md
       - File rotation and retention: design/file-rotation.md

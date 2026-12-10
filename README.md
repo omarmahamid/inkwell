@@ -12,7 +12,6 @@ A drop-in SLF4J 2 backend for code that logs through SLF4J. Code that calls Logb
 [![SLF4J 2](https://img.shields.io/badge/SLF4J-2.x-brightgreen)](https://www.slf4j.org/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.omarmahamid/inkwell)](https://central.sonatype.com/artifact/io.github.omarmahamid/inkwell)
-[![Status](https://img.shields.io/badge/status-prototype-orange)](docs/limits.md)
 
 [Documentation site](https://omarmahamid.github.io/inkwell/) · [Quick start](#quick-start) · [Spring Boot](#spring-boot) · [How it works](#how-it-works) · [Benchmarks](#benchmarks)
 
@@ -367,14 +366,6 @@ JDK 25, a 10-core Apple laptop with other applications running. Logback async is
 
 All tables, the method and every change that was tried: [benchmark docs](docs/benchmarks/index.md).
 
-## What is not proven
-
-- **"Fastest" is not claimed.** Inkwell was measured against logback and against Log4j2 at default settings. It was not measured against a tuned Log4j2 or against Chronicle Logger.
-- **Worst-case delay.** Timed from each call's scheduled start, Inkwell's p99.9 is 2.3 to 4.0 ms at 1 to 16 threads, against 0.016 to 0.57 ms for Log4j2. A control run with logging switched off shows the same gap, so the cause is outside the log call. It has not been found.
-- **Linux.** Not run. Everything here is macOS on one machine.
-
-The full list is in [Limits and open work](docs/limits.md).
-
 ## In progress
 
 Version 0.3.0 added [level changes at runtime](docs/configuration.md#changing-levels-while-the-process-runs) and [`inkwell-spring-boot`](docs/spring-boot.md): Spring Boot with no code, `logging.level.*`, the actuator's `loggers` endpoint, Tomcat's lines and the shutdown order. Version 0.2.0 added [rolling files](docs/configuration.md#rolling-files) and [JSON lines with typed fields](docs/configuration.md#json-lines). Next on `main`:
@@ -405,7 +396,6 @@ mkdocs serve
 | [Crash recovery](docs/how-it-works/crash-recovery.md) | What survives a kill, and how it was tested |
 | [Compared with logback and Log4j2](docs/how-it-works/compared.md) | With their source code |
 | [Benchmark results](docs/benchmarks/index.md) and [method](docs/benchmarks/method.md) | Every table, including the losses |
-| [Limits and open work](docs/limits.md) | Missing features and what is not verified |
 
 The site also has a live simulation of the three designs running side by side.
 

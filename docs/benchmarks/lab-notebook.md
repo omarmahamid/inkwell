@@ -1,4 +1,4 @@
-# Inkwell prototype: speed against logback 1.6.5 and Log4j2 2.24.3
+# Inkwell: speed against logback 1.6.5 and Log4j2 2.24.3
 
 Labels: **measured** (a number from a run in this folder), **calculated** (arithmetic on measured numbers), **inferred** (a conclusion the runs support but do not prove directly).
 
