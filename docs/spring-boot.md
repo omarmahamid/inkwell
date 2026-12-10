@@ -26,8 +26,7 @@ Spring Boot brings logback in through `spring-boot-starter-logging`. Exclude it 
 </dependency>
 ```
 
-!!! note "Not released yet"
-    `inkwell-spring-boot` is built on `main` and ships with 0.3.0. With 0.2.0, use [the setup for 0.2.0](#the-setup-for-020).
+`inkwell-spring-boot` needs Inkwell 0.3.0 or later. With 0.2.0, use [the setup for 0.2.0](#the-setup-for-020).
 
 That is the whole setup. There is no code in `main`. `inkwell-spring-boot` brings Inkwell and `jul-to-slf4j`, and makes Inkwell the Spring Boot logging system:
 
@@ -221,7 +220,7 @@ Do not use `inkwell.shutdownHook=true` in a Spring Boot service. JVM shutdown ho
 
 ## Run it
 
-Put the files above in a Spring Boot 4.1.1 project with `spring-boot-starter-web` and `spring-boot-starter-actuator`, both without `spring-boot-starter-logging`. Until 0.3.0 is on Maven Central, run `mvn install -DskipTests` in the Inkwell repository first.
+Put the files above in a Spring Boot 4.1.1 project with `spring-boot-starter-web` and `spring-boot-starter-actuator`, both without `spring-boot-starter-logging`.
 
 ```
 mvn package

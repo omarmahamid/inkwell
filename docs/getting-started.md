@@ -16,14 +16,14 @@ Inkwell is on Maven Central.
     <dependency>
         <groupId>io.github.omarmahamid</groupId>
         <artifactId>inkwell</artifactId>
-        <version>0.2.0</version>
+        <version>0.3.0</version>
     </dependency>
     ```
 
 === "Gradle"
 
     ```kotlin
-    implementation("io.github.omarmahamid:inkwell:0.2.0")
+    implementation("io.github.omarmahamid:inkwell:0.3.0")
     ```
 
 If a framework brings logback in, exclude it. For Spring Boot:

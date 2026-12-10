@@ -1,6 +1,6 @@
 # Levels at runtime
 
-Status: built on `main` for 0.3.0: the opaque threshold and the factory API (sections 6 to 8). The JMX bean and the levels file are not built. The measurement on the finished build is in section 11. How to use it: [Changing levels](../configuration.md#changing-levels-while-the-process-runs).
+Status: built in 0.3.0: the opaque threshold and the factory API (sections 6 to 8). The JMX bean and the levels file are not built. The measurement on the finished build is in section 11. How to use it: [Changing levels](../configuration.md#changing-levels-while-the-process-runs).
 
 ## 1. The problem
 

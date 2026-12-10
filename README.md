@@ -55,12 +55,12 @@ Requires Java 25. Inkwell must be the only SLF4J backend on the classpath.
 <dependency>
     <groupId>io.github.omarmahamid</groupId>
     <artifactId>inkwell</artifactId>
-    <version>0.2.0</version>
+    <version>0.3.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("io.github.omarmahamid:inkwell:0.2.0")
+implementation("io.github.omarmahamid:inkwell:0.3.0")
 ```
 
 **2. Configure it** in `src/main/resources/inkwell.properties`
@@ -187,7 +187,7 @@ Exclude `spring-boot-starter-logging` and add `inkwell-spring-boot`. There is no
 </dependency>
 ```
 
-`logging.level.*`, the actuator's `loggers` endpoint, Tomcat's lines and the shutdown order then work as with logback. `inkwell-spring-boot` is built on `main` and ships with 0.3.0; the setup for 0.2.0 is in the [Spring Boot docs](docs/spring-boot.md#the-setup-for-020).
+`logging.level.*`, the actuator's `loggers` endpoint, Tomcat's lines and the shutdown order then work as with logback. `inkwell-spring-boot` came with 0.3.0; the setup for 0.2.0 is in the [Spring Boot docs](docs/spring-boot.md#the-setup-for-020).
 
 Your controllers and services keep their loggers untouched.
 
@@ -263,7 +263,7 @@ curl localhost:8080/orders/42
 curl -X POST localhost:8080/actuator/loggers/example -H 'Content-Type: application/json' -d '{"configuredLevel":"INFO"}'
 ```
 
-Until 0.3.0 is on Maven Central, run `mvn install -DskipTests` in this repository first. The log this service writes is in the [Spring Boot docs](docs/spring-boot.md#what-the-log-looks-like).
+The log this service writes is in the [Spring Boot docs](docs/spring-boot.md#what-the-log-looks-like).
 
 **The same service, built with Inkwell and with logback, under HTTP load:**
 
@@ -377,13 +377,11 @@ The full list is in [Limits and open work](docs/limits.md).
 
 ## In progress
 
-Version 0.2.0 added [rolling files](docs/configuration.md#rolling-files) and [JSON lines with typed fields](docs/configuration.md#json-lines). Next on `main`:
+Version 0.3.0 added [level changes at runtime](docs/configuration.md#changing-levels-while-the-process-runs) and [`inkwell-spring-boot`](docs/spring-boot.md): Spring Boot with no code, `logging.level.*`, the actuator's `loggers` endpoint, Tomcat's lines and the shutdown order. Version 0.2.0 added [rolling files](docs/configuration.md#rolling-files) and [JSON lines with typed fields](docs/configuration.md#json-lines). Next on `main`:
 
 | Feature | State |
 |---|---|
 | Overload policy: drop or bounded wait when the ring is full | [Designed](docs/design/overload-policy.md), not built |
-| Level changes at runtime | Built: `level`, `off` and `inherit` on the logger factory. See [Changing levels](docs/configuration.md#changing-levels-while-the-process-runs) |
-| Spring Boot with no code: `logging.level.*`, the actuator's `loggers` endpoint, Tomcat's lines and shutdown | Built: the `inkwell-spring-boot` artifact. See [Spring Boot](docs/spring-boot.md) |
 
 ## Documentation
 

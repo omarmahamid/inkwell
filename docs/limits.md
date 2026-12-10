@@ -51,7 +51,7 @@ None known. Two hangs listed here earlier are fixed and covered by tests:
 
 Built in 0.2.0: [rolling files](configuration.md#rolling-files) and [JSON lines](configuration.md#json-lines).
 
-Built on `main` for 0.3.0: [level changes at runtime](configuration.md#changing-levels-while-the-process-runs) and [`inkwell-spring-boot`](spring-boot.md).
+Built in 0.3.0: [level changes at runtime](configuration.md#changing-levels-while-the-process-runs) and [`inkwell-spring-boot`](spring-boot.md).
 
 Designed, not built, with a [design](design/index.md):
 
