@@ -25,6 +25,10 @@ jobs:
           gpg-passphrase: GPG_PASSPHRASE
       - name: Check that the tag matches the version
         run: test "v$(mvn -q -N -DforceStdout help:evaluate -Dexpression=project.version)" = "$GITHUB_REF_NAME"
+      - name: Take the release notes from CHANGELOG.md
+        run: |
+          awk -v version="${GITHUB_REF_NAME#v}" '/^## / { inside = ($2 == version); next } inside' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "CHANGELOG.md has no section for ${GITHUB_REF_NAME#v}"; exit 1; }
       - name: Build, sign and publish to Maven Central
         run: mvn -B -Prelease deploy
         env:
@@ -32,6 +36,6 @@ jobs:
           CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
       - name: Create the GitHub release
-        run: gh release create "$GITHUB_REF_NAME" --title "Inkwell ${GITHUB_REF_NAME#v}" --generate-notes inkwell/target/inkwell-*.jar inkwell-spring-boot/target/inkwell-spring-boot-*.jar
+        run: gh release create "$GITHUB_REF_NAME" --title "Inkwell ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md" inkwell/target/inkwell-*.jar inkwell-spring-boot/target/inkwell-spring-boot-*.jar
         env:
           GH_TOKEN: ${{ github.token }}
