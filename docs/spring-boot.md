@@ -2,7 +2,7 @@
 
 Inkwell runs as the logging backend of a Spring Boot service. This page shows the complete setup, what the log looks like, and what it measured under HTTP load.
 
-The code is in [`examples/spring-boot`](https://github.com/omarmahamid/inkwell/tree/main/examples/spring-boot). It was run with Spring Boot 4.1.1 on embedded Tomcat, Java 25.
+The complete service is on this page and in the [README](https://github.com/omarmahamid/inkwell#spring-boot). It was run with Spring Boot 4.1.1 on embedded Tomcat, Java 25.
 
 ## 1. Replace logback with Inkwell
 
@@ -103,7 +103,7 @@ The change reaches loggers that already exist. `{"configuredLevel":null}` makes 
 
 ## What the log looks like
 
-The example with `inkwell-spring-boot` and the actuator, no code in `main`. Started, called three times, `example` switched from `DEBUG` to `INFO` through the actuator before the third call, then stopped with `SIGTERM`:
+The service above with `inkwell-spring-boot` and the actuator, no code in `main`. Started, called three times, `example` switched from `DEBUG` to `INFO` through the actuator before the third call, then stopped with `SIGTERM`:
 
 ```
 2026-12-10 03:44:04,330 [main] INFO  example.Application  - Starting Application v0.1.0-SNAPSHOT using Java 25.0.4 with PID 9417
@@ -219,15 +219,13 @@ public class Application {
 
 Do not use `inkwell.shutdownHook=true` in a Spring Boot service. JVM shutdown hooks run at the same time, so Inkwell could stop while Spring is still closing beans, and their last lines would be discarded.
 
-## Run the example
+## Run it
 
-Until 0.3.0 is on Maven Central, install the snapshot from the repository root first:
+Put the files above in a Spring Boot 4.1.1 project with `spring-boot-starter-web` and `spring-boot-starter-actuator`, both without `spring-boot-starter-logging`. Until 0.3.0 is on Maven Central, run `mvn install -DskipTests` in the Inkwell repository first.
 
 ```
-mvn install -DskipTests
-cd examples/spring-boot
 mvn package
-java -jar target/inkwell-spring-boot-example-0.1.0-SNAPSHOT.jar
+java -jar target/<your-service>.jar
 curl http://localhost:8080/orders/42
 curl -X POST localhost:8080/actuator/loggers/example -H 'Content-Type: application/json' -d '{"configuredLevel":"INFO"}'
 ```

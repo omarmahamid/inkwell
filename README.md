@@ -189,7 +189,81 @@ Exclude `spring-boot-starter-logging` and add `inkwell-spring-boot`. There is no
 
 `logging.level.*`, the actuator's `loggers` endpoint, Tomcat's lines and the shutdown order then work as with logback. `inkwell-spring-boot` is built on `main` and ships with 0.3.0; the setup for 0.2.0 is in the [Spring Boot docs](docs/spring-boot.md#the-setup-for-020).
 
-Your controllers and services keep their loggers untouched. A complete service is in [`examples/spring-boot`](examples/spring-boot).
+Your controllers and services keep their loggers untouched.
+
+**A complete service.** Spring Boot 4.1.1 with `spring-boot-starter-web`, plus `spring-boot-starter-actuator` (also without `spring-boot-starter-logging`) for changing levels at runtime.
+
+`src/main/resources/application.properties`:
+
+```properties
+logging.level.org.springframework=WARN
+logging.level.example=DEBUG
+management.endpoints.web.exposure.include=loggers
+```
+
+`src/main/resources/inkwell.properties`:
+
+```properties
+inkwell.ring=mapped
+inkwell.file=inkwell-ring.bin
+inkwell.sink=stdout
+```
+
+`Application.java`, with nothing for logging:
+
+```java
+@SpringBootApplication
+public class Application {
+
+    public static void main(String[] args) {
+        SpringApplication.run(Application.class, args);
+    }
+
+}
+```
+
+`OrderController.java`:
+
+```java
+@RestController
+class OrderController {
+
+    private static final Logger logger = LoggerFactory.getLogger(OrderController.class);
+
+    @GetMapping("/orders/{id}")
+    Order order(@PathVariable long id) {
+        MDC.put("order", Long.toString(id));
+        try {
+            logger.info("order {} requested", id);
+            var order = new Order(id, "alice", 3);
+            logger.debug("order {} has {} items", id, order.items());
+            return order;
+        } finally {
+            MDC.remove("order");
+        }
+    }
+
+    @PreDestroy
+    void stopping() {
+        logger.info("order service stopping");
+    }
+
+    record Order(long id, String customer, int items) {
+    }
+
+}
+```
+
+Run it, call it, then turn `example` down to `INFO` while it runs:
+
+```
+mvn package
+java -jar target/<your-service>.jar
+curl localhost:8080/orders/42
+curl -X POST localhost:8080/actuator/loggers/example -H 'Content-Type: application/json' -d '{"configuredLevel":"INFO"}'
+```
+
+Until 0.3.0 is on Maven Central, run `mvn install -DskipTests` in this repository first. The log this service writes is in the [Spring Boot docs](docs/spring-boot.md#what-the-log-looks-like).
 
 **The same service, built with Inkwell and with logback, under HTTP load:**
 
