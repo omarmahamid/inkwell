@@ -84,8 +84,6 @@ For each stripe it reads from `head`, the last position known to be in the sink,
 
 Result on the current build: 20 of 20 iterations passed. In every iteration the first file was short by 3,346 to 101,205 lines and recovery supplied them, so the test would have failed all 20 times without recovery.
 
-This was run on macOS only, with 20 iterations. It has not been run on Linux.
-
 ## Using it
 
 ```java

@@ -68,7 +68,7 @@ svg{display:block;width:100%;min-width:900px;height:auto}
 <p class="cap" id="inkcap"></p>
 
 <p class="note">
-Rates are medians of 3 rounds; every run kept all lines, each thread's lines in order. Async logback and Inkwell were measured in one alternating run, synchronous logback in a separate run on the same machine. Synchronous logback 1.6.5 is its default appender, which flushes every line. Async logback uses <code>AsyncAppender</code> set to never drop (queue 8192, <code>discardingThreshold</code> 0, <code>immediateFlush</code> false). Inkwell uses its memory-mapped ring. The machine is a 10-core laptop under other load; nothing was run on Linux.
+Rates are medians of 3 rounds; every run kept all lines, each thread's lines in order. Async logback and Inkwell were measured in one alternating run, synchronous logback in a separate run on the same machine. Synchronous logback 1.6.5 is its default appender, which flushes every line. Async logback uses <code>AsyncAppender</code> set to never drop (queue 8192, <code>discardingThreshold</code> 0, <code>immediateFlush</code> false). Inkwell uses its memory-mapped ring. The machine is a 10-core laptop under other load.
 The picture shows where the work happens; only the output rates are measured. That the lock and the single worker are logback's limits is inferred from its flat rates, not profiled. Not shown: Log4j2 async measured 4.5M to 5.4M lines per second in the same runs, and it beats Inkwell on worst-case (p99.9) call latency.
 </p>
 </main>

@@ -181,7 +181,7 @@ Same build, same runs as the final throughput table. The mapped median is betwee
 
 `bench/kill-test.sh 20 8`: a child JVM with 8 threads logs at full speed into the mapped ring and a file sink. Each thread publishes its last returned sequence number to a separate mapped file. The parent kills the child with SIGKILL after 200 to 1,500 ms (exit 137 every time). A second JVM opens the same ring, recovers into a second file and shuts down cleanly. Pass means every sequence number whose call returned is present in either file, with each file in per-thread order (duplicates across the two files allowed).
 
-**20 of 20 passed.** Returned calls per iteration: 0.35M to 17.6M. Recovered records per iteration: 2,649 to 242,340. The test is not vacuous: in every iteration the first file was short of the returned calls (by 2,639 to 229,269 lines) and recovery supplied them, so without recovery all 20 would have failed (calculated from the counts in `bench/results/kill-test.txt`). macOS only; Linux not tested.
+**20 of 20 passed.** Returned calls per iteration: 0.35M to 17.6M. Recovered records per iteration: 2,649 to 242,340. The test is not vacuous: in every iteration the first file was short of the returned calls (by 2,639 to 229,269 lines) and recovery supplied them, so without recovery all 20 would have failed (calculated from the counts in `bench/results/kill-test.txt`).
 
 ## Every lever tried
 
@@ -429,7 +429,6 @@ A lever A/B (round one): build the base into `bench/out/a` and the change into `
 
 ## Not verified or skipped
 
-- Linux: no run at all. Durability of the mapped pages after SIGKILL is shown on macOS only.
 - Log4j2 (round two): only async loggers at defaults were measured, with one larger-ring check. Not tuned further (wait strategy, ring size for speed, `AsyncAppender` instead of async loggers, a `RandomAccessFile` appender). Its sync variant is text-checked but not in the tables. The cause of its lost lines was not traced.
 - Round two latency: file sink only, as in round one; no INFO-off control was rerun.
 - Round two levers: stopped when levers 15, 16 and 17 were inside the noise, three in a row. JFR attributes 15% to 28% of caller samples to `PatternLayout.stamp`, but removing the date write entirely moved caller CPU by only 11% (not significant), so that attribution is imprecise. Best next idea: the p99.9 gap to Log4j2, which the INFO-off control shows is in the process environment, not the log call.

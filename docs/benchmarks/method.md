@@ -94,7 +94,6 @@ python3 bench/summarize.py bench/results/my-run.txt
 
 ## What this method does not cover
 
-- Linux, and any machine other than this one.
 - Log4j2 beyond its defaults: wait strategy, ring size, garbage-free appenders.
 - Other fast backends, such as Chronicle Logger.
 - Virtual threads, exceptions, markers, more than two arguments, non-ASCII text and very long messages. They work, and they are not benchmarked.

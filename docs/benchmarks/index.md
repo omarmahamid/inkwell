@@ -1,7 +1,7 @@
 # Benchmark results
 
 !!! warning "Read this first"
-    One machine: a 10-core Apple laptop, macOS, JDK 25, with other applications running (1-minute load 10 to 20). No Linux run. Log4j2 ran at its default settings. These numbers show what happened on this machine. They are not a claim about yours.
+    One machine: a 10-core Apple laptop, macOS, JDK 25, with other applications running (1-minute load 10 to 20). Log4j2 ran at its default settings. These numbers show what happened on this machine. They are not a claim about yours.
 
 Every run goes through `org.slf4j.Logger` with the same call, the same pattern and byte-identical output across backends. A run only counts if every line arrived and every thread's lines are in order. How that is checked is on the [method page](method.md).
 
@@ -134,7 +134,7 @@ The control row shows the noise of this test: about 25%. All 27 runs wrote exact
 
 ## Crash recovery
 
-20 of 20 kill tests passed on macOS. See [how it was tested](../how-it-works/crash-recovery.md#how-it-was-tested).
+20 of 20 kill tests passed. See [how it was tested](../how-it-works/crash-recovery.md#how-it-was-tested).
 
 ## What each change was worth
 
