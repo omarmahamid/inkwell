@@ -150,6 +150,8 @@ logging.level("ROOT", Level.WARN);
 - **Turning on `DEBUG` for a busy package can fill the ring.** Callers then wait for space, as with any burst.
 - **Code that keeps `isDebugEnabled()` in a field of its own does not see a change.**
 
+In Spring Boot, `logging.level.*` and the actuator's `loggers` endpoint use this API through [`inkwell-spring-boot`](spring-boot.md).
+
 ## Shutdown
 
 `stop()` drains every accepted line, closes the sink and marks the ring file as clean. There are three ways to get it called:
@@ -157,7 +159,7 @@ logging.level("ROOT", Level.WARN);
 | Way | When |
 |---|---|
 | `inkwell.shutdownHook=true` | A plain application |
-| `SpringApplication.getShutdownHandlers().add(...)` | Spring Boot, so that Inkwell stops after the application context has closed. See [Spring Boot](spring-boot.md). |
+| `inkwell-spring-boot` on the classpath | Spring Boot. Inkwell stops after the application context has closed. See [Spring Boot](spring-boot.md). |
 | Call `stop()` yourself | You control the shutdown order |
 
 A line logged after `stop()` has returned is discarded. The call returns, it never blocks.

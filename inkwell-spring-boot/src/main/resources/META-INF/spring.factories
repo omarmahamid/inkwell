@@ -1,0 +1,2 @@
+org.springframework.boot.logging.LoggingSystemFactory=\
+inkwell.spring.InkwellLoggingSystemFactory

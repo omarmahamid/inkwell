@@ -6,7 +6,7 @@ The code is in [`examples/spring-boot`](https://github.com/omarmahamid/inkwell/t
 
 ## 1. Replace logback with Inkwell
 
-Spring Boot brings logback in through `spring-boot-starter-logging`. Exclude it and add Inkwell.
+Spring Boot brings logback in through `spring-boot-starter-logging`. Exclude it from each starter that brings it, and add `inkwell-spring-boot`.
 
 ```xml
 <dependency>
@@ -21,29 +21,42 @@ Spring Boot brings logback in through `spring-boot-starter-logging`. Exclude it 
 </dependency>
 <dependency>
     <groupId>io.github.omarmahamid</groupId>
-    <artifactId>inkwell</artifactId>
-    <version>0.2.0</version>
-</dependency>
-<dependency>
-    <groupId>org.slf4j</groupId>
-    <artifactId>jul-to-slf4j</artifactId>
+    <artifactId>inkwell-spring-boot</artifactId>
+    <version>0.3.0</version>
 </dependency>
 ```
 
-`jul-to-slf4j` is for Tomcat, which logs through `java.util.logging`. Without it Tomcat's lines go to standard error in their own format.
+!!! note "Not released yet"
+    `inkwell-spring-boot` is built on `main` and ships with 0.3.0. With 0.2.0, use [the setup for 0.2.0](#the-setup-for-020).
 
-## 2. Configure it with a file
+That is the whole setup. There is no code in `main`. `inkwell-spring-boot` brings Inkwell and `jul-to-slf4j`, and makes Inkwell the Spring Boot logging system:
 
-`src/main/resources/inkwell.properties`:
+| What | How it works |
+|---|---|
+| `logging.level.*` and `logging.group.*` | Spring Boot applies them to Inkwell at startup |
+| The actuator's `loggers` endpoint | Reads the levels and changes them while the service runs |
+| Tomcat and other code that logs through `java.util.logging` | Its lines go to Inkwell in the same format |
+| Shutdown | Inkwell stops after the application context has closed, so the lines your beans log while they close are written |
+| logback left on the classpath | Startup fails with a message that names the exclusion, instead of logging through logback |
+
+## 2. Configure it
+
+The ring, the sink and the pattern go in `src/main/resources/inkwell.properties`:
 
 ```properties
 inkwell.ring=mapped
 inkwell.file=inkwell-ring.bin
 inkwell.sink=stdout
-inkwell.level=INFO
-inkwell.level.org.springframework=WARN
-inkwell.level.example=DEBUG
 ```
+
+Levels go where Spring Boot keeps them, in `application.properties`:
+
+```properties
+logging.level.org.springframework=WARN
+logging.level.example=DEBUG
+```
+
+Levels in `inkwell.properties` still work. Spring Boot applies `logging.level.*` after them, so for the same name `logging.level.*` wins.
 
 Your classes keep their loggers exactly as they are:
 
@@ -77,58 +90,46 @@ class OrderController {
 }
 ```
 
-## 3. Three lines in `main`
+## 3. Change a level while the service runs
 
-```java
-@SpringBootApplication
-public class Application {
+With `spring-boot-starter-actuator` (also without `spring-boot-starter-logging`) and `management.endpoints.web.exposure.include=loggers`:
 
-    public static void main(String[] args) {
-        System.setProperty("org.springframework.boot.logging.LoggingSystem", "none");
-        SLF4JBridgeHandler.removeHandlersForRootLogger();
-        SLF4JBridgeHandler.install();
-        var logging = (InkwellLoggerFactory) LoggerFactory.getILoggerFactory();
-        SpringApplication.getShutdownHandlers().add(logging::stop);
-        SpringApplication.run(Application.class, args);
-    }
-
-}
+```
+curl -X POST localhost:8080/actuator/loggers/example \
+     -H 'Content-Type: application/json' -d '{"configuredLevel":"INFO"}'
 ```
 
-| Line | Why |
-|---|---|
-| `LoggingSystem` set to `none` | Spring Boot does not know Inkwell. Left alone, it configures `java.util.logging` itself and undoes the bridge installed on the next line. Checked: without this line Tomcat's lines go back to standard error in their own format. |
-| `SLF4JBridgeHandler.install()` | Sends `java.util.logging` records, Tomcat's included, to SLF4J and so to Inkwell. |
-| `getShutdownHandlers().add(logging::stop)` | Spring runs these handlers after the application context has closed. Inkwell then stops last and writes the lines your beans log while they shut down. |
-
-Do not use `inkwell.shutdownHook=true` in a Spring Boot service. JVM shutdown hooks run at the same time, so Inkwell could stop while Spring is still closing beans, and their last lines would be discarded.
+The change reaches loggers that already exist. `{"configuredLevel":null}` makes the name follow its parent again.
 
 ## What the log looks like
 
-Started, called twice, then stopped with `SIGTERM`:
+The example with `inkwell-spring-boot` and the actuator, no code in `main`. Started, called three times, `example` switched from `DEBUG` to `INFO` through the actuator before the third call, then stopped with `SIGTERM`:
 
 ```
-2026-12-06 07:36:40,886 [main] INFO  example.Application  - Starting Application v0.1.0-SNAPSHOT using Java 25.0.4 with PID 61872
-2026-12-06 07:36:40,887 [main] DEBUG example.Application  - Running with Spring Boot v4.1.1, Spring v7.0.9
-2026-12-06 07:36:40,887 [main] INFO  example.Application  - No active profile set, falling back to 1 default profile: "default"
-2026-12-06 07:36:41,228 [main] INFO  org.apache.coyote.http11.Http11NioProtocol  - Initializing ProtocolHandler ["http-nio-8791"]
-2026-12-06 07:36:41,229 [main] INFO  org.apache.catalina.core.StandardService  - Starting service [Tomcat]
-2026-12-06 07:36:41,229 [main] INFO  org.apache.catalina.core.StandardEngine  - Starting Servlet engine: [Apache Tomcat/11.0.24]
-2026-12-06 07:36:41,360 [main] INFO  org.apache.coyote.http11.Http11NioProtocol  - Starting ProtocolHandler ["http-nio-8791"]
-2026-12-06 07:36:41,376 [main] INFO  example.Application  - Started Application in 0.627 seconds (process running for 0.848)
-2026-12-06 07:36:41,647 [http-nio-8791-exec-1] INFO  example.OrderController order=1 - order 1 requested
-2026-12-06 07:36:41,647 [http-nio-8791-exec-1] DEBUG example.OrderController order=1 - order 1 has 3 items
-2026-12-06 07:36:41,677 [http-nio-8791-exec-3] INFO  example.OrderController order=42 - order 42 requested
-2026-12-06 07:36:41,677 [http-nio-8791-exec-3] DEBUG example.OrderController order=42 - order 42 has 3 items
-2026-12-06 07:36:59,383 [SpringApplicationShutdownHook] INFO  example.OrderController  - order service stopping
+2026-12-10 03:44:04,330 [main] INFO  example.Application  - Starting Application v0.1.0-SNAPSHOT using Java 25.0.4 with PID 9417
+2026-12-10 03:44:04,331 [main] DEBUG example.Application  - Running with Spring Boot v4.1.1, Spring v7.0.9
+2026-12-10 03:44:04,331 [main] INFO  example.Application  - No active profile set, falling back to 1 default profile: "default"
+2026-12-10 03:44:04,746 [main] INFO  org.apache.coyote.http11.Http11NioProtocol  - Initializing ProtocolHandler ["http-nio-8793"]
+2026-12-10 03:44:04,747 [main] INFO  org.apache.catalina.core.StandardService  - Starting service [Tomcat]
+2026-12-10 03:44:04,747 [main] INFO  org.apache.catalina.core.StandardEngine  - Starting Servlet engine: [Apache Tomcat/11.0.24]
+2026-12-10 03:44:04,950 [main] INFO  org.apache.coyote.http11.Http11NioProtocol  - Starting ProtocolHandler ["http-nio-8793"]
+2026-12-10 03:44:04,965 [main] INFO  example.Application  - Started Application in 0.76 seconds (process running for 0.936)
+2026-12-10 03:44:05,130 [http-nio-8793-exec-1] INFO  org.apache.catalina.core.ContainerBase.[Tomcat].[localhost].[/]  - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-10 03:44:05,145 [http-nio-8793-exec-1] INFO  example.OrderController order=1 - order 1 requested
+2026-12-10 03:44:05,145 [http-nio-8793-exec-1] DEBUG example.OrderController order=1 - order 1 has 3 items
+2026-12-10 03:44:05,182 [http-nio-8793-exec-2] INFO  example.OrderController order=42 - order 42 requested
+2026-12-10 03:44:05,182 [http-nio-8793-exec-2] DEBUG example.OrderController order=42 - order 42 has 3 items
+2026-12-10 03:44:05,249 [http-nio-8793-exec-7] INFO  example.OrderController order=7 - order 7 requested
+2026-12-10 03:44:05,280 [SpringApplicationShutdownHook] INFO  example.OrderController  - order service stopping
 ```
 
 What this run shows:
 
-- Spring's own loggers are at `WARN`, the `example` package is at `DEBUG`.
-- Tomcat's lines come through Inkwell in the same format.
-- The MDC value appears on the request's lines and is gone afterwards.
-- The line logged during shutdown is written. Over three runs it was the last line every time, and the process exited.
+- `logging.level.org.springframework=WARN` and `logging.level.example=DEBUG` from `application.properties` reached Inkwell.
+- Tomcat's lines come through Inkwell in the same format. Nothing was written to standard error.
+- The actuator answered `{"configuredLevel":"DEBUG","effectiveLevel":"DEBUG"}`, took the change to `INFO`, and order 7 has no `DEBUG` line.
+- The line logged during shutdown is the last line, and the process exited.
+- The same application with logback left on the classpath stopped at startup with: `inkwell-spring-boot is on the classpath, but SLF4J uses ch.qos.logback.classic.LoggerContext. Exclude spring-boot-starter-logging so that Inkwell is the only SLF4J backend`.
 
 ## Measured under HTTP load
 
@@ -185,18 +186,48 @@ mvn package -Plogback
 
 ## What does not work
 
-- **`logging.*` properties.** `logging.level.*`, `logging.pattern.*` and `logging.file.*` in `application.properties` do not reach Inkwell. Use `inkwell.properties`.
-- **Changing levels at runtime.** The actuator's `loggers` endpoint has nothing to talk to.
+- **`logging.config` and `logging.file.*`.** Inkwell writes one line at startup saying they are not used. The sink is set in `inkwell.properties`.
+- **`logging.pattern.*`, `logging.charset.*` and `logging.structured.*`.** Not used. The pattern and JSON output are set in `inkwell.properties`.
 - **`logback-spring.xml`.** It is ignored.
-- **Tomcat's lines during shutdown.** Tomcat's own stop messages were not written in these runs. The likely cause is that `java.util.logging` removes its handlers when the JVM shuts down. That cause is inferred, not traced. Your application's lines are written.
+- **Tomcat's lines during shutdown.** Tomcat's own stop messages were not written in this run either. The likely cause is that `java.util.logging` removes its handlers when the JVM shuts down. That cause is inferred, not traced. Your application's lines are written.
 
-A Spring Boot `LoggingSystem` for Inkwell would fix the first two. It is not written yet.
+## The setup for 0.2.0
+
+Inkwell 0.2.0 has no `inkwell-spring-boot`. Add `inkwell` 0.2.0 and `org.slf4j:jul-to-slf4j` instead, set levels in `inkwell.properties`, and start like this:
+
+```java
+@SpringBootApplication
+public class Application {
+
+    public static void main(String[] args) {
+        System.setProperty("org.springframework.boot.logging.LoggingSystem", "none");
+        SLF4JBridgeHandler.removeHandlersForRootLogger();
+        SLF4JBridgeHandler.install();
+        var logging = (InkwellLoggerFactory) LoggerFactory.getILoggerFactory();
+        SpringApplication.getShutdownHandlers().add(logging::stop);
+        SpringApplication.run(Application.class, args);
+    }
+
+}
+```
+
+| Line | Why |
+|---|---|
+| `LoggingSystem` set to `none` | Without `inkwell-spring-boot`, Spring Boot does not know Inkwell. Left alone, it configures `java.util.logging` itself and undoes the bridge installed on the next line |
+| `SLF4JBridgeHandler.install()` | Sends `java.util.logging` records, Tomcat's included, to SLF4J and so to Inkwell |
+| `getShutdownHandlers().add(logging::stop)` | Spring runs these handlers after the application context has closed. Inkwell then stops last and writes the lines your beans log while they shut down |
+
+Do not use `inkwell.shutdownHook=true` in a Spring Boot service. JVM shutdown hooks run at the same time, so Inkwell could stop while Spring is still closing beans, and their last lines would be discarded.
 
 ## Run the example
 
+Until 0.3.0 is on Maven Central, install the snapshot from the repository root first:
+
 ```
+mvn install -DskipTests
 cd examples/spring-boot
 mvn package
 java -jar target/inkwell-spring-boot-example-0.1.0-SNAPSHOT.jar
 curl http://localhost:8080/orders/42
+curl -X POST localhost:8080/actuator/loggers/example -H 'Content-Type: application/json' -d '{"configuredLevel":"INFO"}'
 ```

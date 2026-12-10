@@ -41,6 +41,7 @@
 
     <modules>
         <module>inkwell</module>
+        <module>inkwell-spring-boot</module>
     </modules>
 
     <properties>

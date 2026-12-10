@@ -167,25 +167,29 @@ logger.atInfo().addKeyValue("order", 42).log("order placed");
 
 ## Spring Boot
 
-Exclude `spring-boot-starter-logging`, add Inkwell and `jul-to-slf4j`, drop in `inkwell.properties`, and start like this:
+Exclude `spring-boot-starter-logging` and add `inkwell-spring-boot`. There is no code to write:
 
-```java
-@SpringBootApplication
-public class Application {
-
-    public static void main(String[] args) {
-        System.setProperty("org.springframework.boot.logging.LoggingSystem", "none");
-        SLF4JBridgeHandler.removeHandlersForRootLogger();
-        SLF4JBridgeHandler.install();
-        var logging = (InkwellLoggerFactory) LoggerFactory.getILoggerFactory();
-        SpringApplication.getShutdownHandlers().add(logging::stop);
-        SpringApplication.run(Application.class, args);
-    }
-
-}
+```xml
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+    <exclusions>
+        <exclusion>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-logging</artifactId>
+        </exclusion>
+    </exclusions>
+</dependency>
+<dependency>
+    <groupId>io.github.omarmahamid</groupId>
+    <artifactId>inkwell-spring-boot</artifactId>
+    <version>0.3.0</version>
+</dependency>
 ```
 
-Your controllers and services keep their loggers untouched. A complete service is in [`examples/spring-boot`](examples/spring-boot), and every line above is explained in the [Spring Boot docs](docs/spring-boot.md).
+`logging.level.*`, the actuator's `loggers` endpoint, Tomcat's lines and the shutdown order then work as with logback. `inkwell-spring-boot` is built on `main` and ships with 0.3.0; the setup for 0.2.0 is in the [Spring Boot docs](docs/spring-boot.md#the-setup-for-020).
+
+Your controllers and services keep their loggers untouched. A complete service is in [`examples/spring-boot`](examples/spring-boot).
 
 **The same service, built with Inkwell and with logback, under HTTP load:**
 
@@ -304,8 +308,8 @@ Version 0.2.0 added [rolling files](docs/configuration.md#rolling-files) and [JS
 | Feature | State |
 |---|---|
 | Overload policy: drop or bounded wait when the ring is full | [Designed](docs/design/overload-policy.md), not built |
-| Level changes at runtime | [Designed](docs/design/runtime-levels.md), not built |
-| Spring Boot `logging.*` support | Planned, no design yet |
+| Level changes at runtime | Built: `level`, `off` and `inherit` on the logger factory. See [Changing levels](docs/configuration.md#changing-levels-while-the-process-runs) |
+| Spring Boot with no code: `logging.level.*`, the actuator's `loggers` endpoint, Tomcat's lines and shutdown | Built: the `inkwell-spring-boot` artifact. See [Spring Boot](docs/spring-boot.md) |
 
 ## Documentation
 

@@ -15,7 +15,7 @@
 
     <properties>
         <java.version>25</java.version>
-        <inkwell.version>0.2.0</inkwell.version>
+        <inkwell.version>0.3.0-SNAPSHOT</inkwell.version>
     </properties>
 
     <dependencies>
@@ -30,13 +30,19 @@
             </exclusions>
         </dependency>
         <dependency>
-            <groupId>io.github.omarmahamid</groupId>
-            <artifactId>inkwell</artifactId>
-            <version>${inkwell.version}</version>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-logging</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
-            <groupId>org.slf4j</groupId>
-            <artifactId>jul-to-slf4j</artifactId>
+            <groupId>io.github.omarmahamid</groupId>
+            <artifactId>inkwell-spring-boot</artifactId>
+            <version>${inkwell.version}</version>
         </dependency>
     </dependencies>
 

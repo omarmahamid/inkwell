@@ -32,6 +32,6 @@ jobs:
           CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
       - name: Create the GitHub release
-        run: gh release create "$GITHUB_REF_NAME" --title "Inkwell ${GITHUB_REF_NAME#v}" --generate-notes inkwell/target/inkwell-*.jar
+        run: gh release create "$GITHUB_REF_NAME" --title "Inkwell ${GITHUB_REF_NAME#v}" --generate-notes inkwell/target/inkwell-*.jar inkwell-spring-boot/target/inkwell-spring-boot-*.jar
         env:
           GH_TOKEN: ${{ github.token }}

@@ -26,8 +26,8 @@ None known. Two hangs listed here earlier are fixed and covered by tests:
 |---|---|
 | A second write attempt after a full disk | A full disk stops the output. [Designed](design/file-rotation.md), not built |
 | Finished log files on another volume | A roll renames the file, and there is no copy fallback. See [Rolling files](configuration.md#rolling-files) |
-| Reconfiguration at runtime | Configuration and levels are read once, at first use. [Level changes are designed](design/runtime-levels.md), not built |
-| A Spring Boot `LoggingSystem` | `logging.level.*` and the other `logging.*` properties do not reach Inkwell |
+| Reconfiguration at runtime | Levels change at runtime, see [Changing levels](configuration.md#changing-levels-while-the-process-runs). The ring, the sink and the pattern are read once, at first use |
+| Other `logging.*` properties in Spring Boot | `inkwell-spring-boot` applies `logging.level.*` and `logging.group.*`. `logging.config` and `logging.file.*` are reported at startup and not used; `logging.pattern.*` and `logging.structured.*` are not used. See [Spring Boot](spring-boot.md) |
 | Fields in text lines | In text lines, fields go through SLF4J's own event builder, which writes `key=value` in front of the message and boxes numbers. No pattern word places them. See [what is left](design/structured-output.md#what-is-left) |
 | More pattern words | See the [supported list](configuration.md#pattern) |
 | Markers | Accepted and ignored |
@@ -51,14 +51,11 @@ None known. Two hangs listed here earlier are fixed and covered by tests:
 
 Built in 0.2.0: [rolling files](configuration.md#rolling-files) and [JSON lines](configuration.md#json-lines).
 
-Designed, not built, each with a [design](design/index.md):
+Built on `main` for 0.3.0: [level changes at runtime](configuration.md#changing-levels-while-the-process-runs) and [`inkwell-spring-boot`](spring-boot.md).
+
+Designed, not built, with a [design](design/index.md):
 
 1. An overload policy: drop or bounded wait when the ring is full.
-2. Level changes at runtime.
-
-Planned, with no design yet:
-
-1. A Spring Boot `LoggingSystem`, so that `logging.level.*` and the other `logging.*` properties work.
 
 Measurement work:
 
