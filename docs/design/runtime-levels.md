@@ -1,6 +1,6 @@
 # Levels at runtime
 
-Status: design. A prototype was built, measured and removed; its numbers are in section 5.
+Status: built on `main` for 0.3.0: the opaque threshold and the factory API (sections 6 to 8). The JMX bean and the levels file are not built. The measurement on the finished build is in section 11. How to use it: [Changing levels](../configuration.md#changing-levels-while-the-process-runs).
 
 ## 1. The problem
 
@@ -74,13 +74,13 @@ sequenceDiagram
 
 | Call | Effect |
 |---|---|
-| `level("com.example.orders", DEBUG)` | That name and every name under it log at `DEBUG`. A more specific level set earlier under that name is removed |
-| `level("", WARN)` | Every logger logs at `WARN`. All per-name levels are removed |
-| `off("com.example.noisy")` | That name and every name under it write nothing |
-| `levels(root, map)` | Replaces the root level and all per-name levels in one step |
+| `level("com.example.orders", DEBUG)` | That name and every name under it without a level of its own log at `DEBUG` |
+| `level("ROOT", WARN)` | The root logs at `WARN`. Names with a level of their own keep it |
+| `off("com.example.noisy")` | That name and every name under it without a level of its own write nothing |
+| `inherit("com.example.orders")` | Removes the level set on that name, so it follows its parent again |
 | `level(name)` | Returns the level a logger of that name has now |
 
-A level set on a name replaces the levels under it because that is what an operator means during an incident: "everything in this package at `DEBUG`".
+**Changed while building:** this design first said that a level set on a name removes the levels set under it. The built version keeps them, as logback, Log4j2 and `java.util.logging` do. The reason: Spring Boot applies `logging.level.*` in the order the properties are bound, not from parent to child. With removal, `logging.level.com.example.orders=WARN` written before `logging.level.com.example=DEBUG` would be lost. `levels(root, map)` was left out; `inherit` takes its place for undoing a change.
 
 ## 9. Ways to trigger a change
 
@@ -113,6 +113,21 @@ Tests:
 Benchmark, on a build that differs from 0.1.0 only by this feature: `debugBelowTheLevel`, `infoWithNoArguments` and `infoWithTwoArguments`, 5 forks each, old and new alternating in one session.
 
 Acceptance: the disabled call is at most 0.2 ns slower than 0.1.0, and the enabled calls show no difference outside the error bars. If the disabled call misses that, the experiment of section 12 decides.
+
+### Result on the finished build
+
+**Measured**, JMH, 1 thread, 3 forks per run, the build before this change (`old`) and after it (`new`) alternating, one macOS laptop with a 1-minute load of 5 to 12. Raw numbers: [`bench/results/runtime-levels.txt`](https://github.com/omarmahamid/inkwell/blob/main/bench/results/runtime-levels.txt).
+
+| Call | Old | New | Difference |
+|---|---|---|---|
+| Disabled `debug`, round 1 | 0.630 ns | 0.759 ns | +0.13 ns |
+| Disabled `debug`, round 2 | 0.642 ns | 0.674 ns | +0.03 ns |
+| `info` with no arguments, median of 5 rounds | 58.1 ns | 65.4 ns | new slower in 4 rounds of 5 |
+| `info` with two arguments, 2 rounds | 86.3, 82.4 ns | 99.5, 77.3 ns | one slower, one faster |
+
+- **The disabled call passes:** at most 0.13 ns slower, under the 0.2 ns limit.
+- **The enabled calls pass the rule as written**, because the error bars of every round overlap or touch. They do not prove there is no cost: `info` with no arguments was slower in 4 rounds of 5.
+- **What was checked against a real cost:** the JIT's inlining is the same in both builds. `info` is inlined into the caller, the new level read is inlined into `info`, and `RecordWriter.write` is not inlined in either ("hot method too big"). The only change on the hot path is one opaque read, which the disabled call prices at about 0.1 ns. A cost of several nanoseconds on the enabled call has no explanation in the code, so it is more likely noise than cost (**inferred**). A run on a quiet machine would settle it.
 
 ## 12. Alternatives considered
 

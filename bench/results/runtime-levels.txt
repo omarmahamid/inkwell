@@ -1,0 +1,26 @@
+Levels at runtime: old core (final threshold) against new core (opaque read of a plain field)
+JMH LoggingBenchmark, backend INKWELL, 1 thread, 3 forks x 5 x 2 s after 3 x 2 s warm-up, -Xms2g -Xmx2g
+JDK 25.0.4, macOS laptop (10 cores) with other applications running, 1-minute load 5 to 12
+Old and new alternate inside each round. Score: calls per second; ns per call = 1e9 / score
+
+Session 1, order old then new
+old-1      debugBelowTheLevel        1588.5 M/s +-  55.5     0.63 ns
+old-1      infoWithNoArguments         17.1 M/s +-   1.2    58.31 ns
+old-1      infoWithTwoArguments        11.6 M/s +-   1.2    86.31 ns
+new-1      debugBelowTheLevel        1317.3 M/s +-  96.9     0.76 ns
+new-1      infoWithNoArguments         12.8 M/s +-   3.7    78.14 ns
+new-1      infoWithTwoArguments        10.0 M/s +-   2.1    99.54 ns
+old-2      debugBelowTheLevel        1558.8 M/s +- 104.5     0.64 ns
+old-2      infoWithNoArguments         17.2 M/s +-   0.7    58.05 ns
+old-2      infoWithTwoArguments        12.1 M/s +-   1.1    82.44 ns
+new-2      debugBelowTheLevel        1484.1 M/s +-  17.2     0.67 ns
+new-2      infoWithNoArguments         15.3 M/s +-   1.6    65.41 ns
+new-2      infoWithTwoArguments        12.9 M/s +-   0.7    77.27 ns
+
+Session 2, infoWithNoArguments only, order new then old
+new-1      infoWithNoArguments         14.9 M/s +-   1.7    67.34 ns
+old-1      infoWithNoArguments         17.5 M/s +-   1.8    57.30 ns
+new-2      infoWithNoArguments         16.9 M/s +-   1.6    59.35 ns
+old-2      infoWithNoArguments         16.3 M/s +-   1.1    61.49 ns
+new-3      infoWithNoArguments         16.4 M/s +-   0.5    61.11 ns
+old-3      infoWithNoArguments         17.8 M/s +-   1.0    56.26 ns

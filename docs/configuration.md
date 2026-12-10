@@ -121,7 +121,34 @@ inkwell.level.org.springframework.web=DEBUG
 
 The level names are `ALL` (the same as `TRACE`), `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR` and `OFF`. `OFF` silences the root or one logger name and everything under it. In code, use `off()` and `off(String)` on the builder.
 
-The level is resolved once, when the logger is created. A disabled call costs one integer comparison. Levels cannot be changed while the process runs.
+A disabled call costs one integer comparison.
+
+### Changing levels while the process runs
+
+The logger factory changes levels at runtime. A change reaches the loggers that already exist, and every logger created afterwards.
+
+```java
+var logging = (InkwellLoggerFactory) LoggerFactory.getILoggerFactory();
+logging.level("com.example.orders", Level.DEBUG);
+logging.off("com.example.noisy");
+logging.inherit("com.example.orders");
+logging.level("ROOT", Level.WARN);
+```
+
+| Method | Effect |
+|---|---|
+| `level(name, level)` | That name and every name under it without a level of its own log at `level` |
+| `off(name)` | That name and every name under it without a level of its own write nothing |
+| `inherit(name)` | Removes the level set on that name, so it follows its parent again. The root cannot inherit |
+| `level(name)` | The level a logger of that name has now. Empty means off |
+| `levels()` | Every level that is set, by name. The root is under `ROOT`, and an empty value means off |
+| `loggerNames()` | The names of the loggers created so far |
+
+- **The root is `ROOT`**, the name SLF4J gives it.
+- **A level set on a name keeps the levels set below it.** With `com.example.orders` at `WARN`, setting `com.example` to `DEBUG` leaves `com.example.orders` at `WARN`. This is how logback, Log4j2 and Spring Boot behave.
+- **A call that has already passed its level check finishes under the old level.** Each thread sees the new level on its next call at the latest.
+- **Turning on `DEBUG` for a busy package can fill the ring.** Callers then wait for space, as with any burst.
+- **Code that keeps `isDebugEnabled()` in a field of its own does not see a change.**
 
 ## Shutdown
 

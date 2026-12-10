@@ -4,6 +4,8 @@ import inkwell.Event;
 import inkwell.internal.engine.RecordWriter;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.nio.charset.StandardCharsets;
 import org.slf4j.Marker;
 import org.slf4j.event.Level;
@@ -25,54 +27,64 @@ public final class InkwellLogger extends LegacyAbstractLogger {
 
 	private static final int OFF = 5;
 
+	private static final VarHandle THRESHOLD = thresholdHandle();
+
 	private final transient RecordWriter writer;
 
 	private final byte[] nameBytes;
 
-	private final int threshold;
+	private int threshold;
 
 	public InkwellLogger(String name, RecordWriter writer, Level level) {
 		this.name = name;
 		this.writer = writer;
 		this.nameBytes = name.getBytes(StandardCharsets.UTF_8);
-		this.threshold = level == null ? OFF : level.toInt() / 10;
+		this.threshold = thresholdOf(level);
+	}
+
+	public void changeLevel(Level level) {
+		THRESHOLD.setVolatile(this, thresholdOf(level));
+	}
+
+	private int threshold() {
+		return (int) THRESHOLD.getOpaque(this);
 	}
 
 	@Override
 	public boolean isTraceEnabled() {
-		return TRACE >= this.threshold;
+		return TRACE >= threshold();
 	}
 
 	@Override
 	public boolean isDebugEnabled() {
-		return DEBUG >= this.threshold;
+		return DEBUG >= threshold();
 	}
 
 	@Override
 	public boolean isInfoEnabled() {
-		return INFO >= this.threshold;
+		return INFO >= threshold();
 	}
 
 	@Override
 	public boolean isWarnEnabled() {
-		return WARN >= this.threshold;
+		return WARN >= threshold();
 	}
 
 	@Override
 	public boolean isErrorEnabled() {
-		return ERROR >= this.threshold;
+		return ERROR >= threshold();
 	}
 
 	@Override
 	public void info(String message) {
-		if (INFO >= this.threshold) {
+		if (INFO >= threshold()) {
 			this.writer.write(INFO, this.nameBytes, message, 0, null, null, null);
 		}
 	}
 
 	@Override
 	public void info(String format, Object argument) {
-		if (INFO >= this.threshold && !(argument instanceof Throwable)) {
+		if (INFO >= threshold() && !(argument instanceof Throwable)) {
 			this.writer.write(INFO, this.nameBytes, format, 1, argument, null, null);
 		} else {
 			super.info(format, argument);
@@ -81,7 +93,7 @@ public final class InkwellLogger extends LegacyAbstractLogger {
 
 	@Override
 	public void info(String format, Object first, Object second) {
-		if (INFO >= this.threshold && !(second instanceof Throwable)) {
+		if (INFO >= threshold() && !(second instanceof Throwable)) {
 			this.writer.write(INFO, this.nameBytes, format, 2, first, second, null);
 		} else {
 			super.info(format, first, second);
@@ -90,7 +102,7 @@ public final class InkwellLogger extends LegacyAbstractLogger {
 
 	@Override
 	public void warn(String format, Object first, Object second) {
-		if (WARN >= this.threshold && !(second instanceof Throwable)) {
+		if (WARN >= threshold() && !(second instanceof Throwable)) {
 			this.writer.write(WARN, this.nameBytes, format, 2, first, second, null);
 		} else {
 			super.warn(format, first, second);
@@ -99,7 +111,7 @@ public final class InkwellLogger extends LegacyAbstractLogger {
 
 	@Override
 	public void error(String format, Object first, Object second) {
-		if (ERROR >= this.threshold && !(second instanceof Throwable)) {
+		if (ERROR >= threshold() && !(second instanceof Throwable)) {
 			this.writer.write(ERROR, this.nameBytes, format, 2, first, second, null);
 		} else {
 			super.error(format, first, second);
@@ -108,7 +120,7 @@ public final class InkwellLogger extends LegacyAbstractLogger {
 
 	@Override
 	public void debug(String format, Object first, Object second) {
-		if (DEBUG >= this.threshold && !(second instanceof Throwable)) {
+		if (DEBUG >= threshold() && !(second instanceof Throwable)) {
 			this.writer.write(DEBUG, this.nameBytes, format, 2, first, second, null);
 		} else {
 			super.debug(format, first, second);
@@ -127,7 +139,7 @@ public final class InkwellLogger extends LegacyAbstractLogger {
 
 	public Event event(Level level) {
 		var index = level.toInt() / 10;
-		if (index < this.threshold) {
+		if (index < threshold()) {
 			return NoEvent.INSTANCE;
 		}
 		return this.writer.json() ? this.writer.event(index, this.nameBytes) : new BuilderEvent(super.makeLoggingEventBuilder(level));
@@ -136,7 +148,7 @@ public final class InkwellLogger extends LegacyAbstractLogger {
 	@Override
 	protected void handleNormalizedLoggingCall(Level level, Marker marker, String format, Object[] arguments, Throwable throwable) {
 		var index = level.toInt() / 10;
-		if (index < this.threshold) {
+		if (index < threshold()) {
 			return;
 		}
 		if (throwable == null) {
@@ -159,6 +171,18 @@ public final class InkwellLogger extends LegacyAbstractLogger {
 		throwable.printStackTrace(new PrintWriter(text));
 		var rendered = text.toString().stripTrailing();
 		this.writer.write(index, this.nameBytes, rendered, 0, null, null, null);
+	}
+
+	private static int thresholdOf(Level level) {
+		return level == null ? OFF : level.toInt() / 10;
+	}
+
+	private static VarHandle thresholdHandle() {
+		try {
+			return MethodHandles.lookup().findVarHandle(InkwellLogger.class, "threshold", int.class);
+		} catch (ReflectiveOperationException e) {
+			throw new ExceptionInInitializerError(e);
+		}
 	}
 
 }
